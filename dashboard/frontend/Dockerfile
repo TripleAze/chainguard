@@ -1,35 +1,24 @@
-# Build stage
-FROM cgr.dev/chainguard/node:latest as builder
+# Chainguard Node publishes amd64 and arm64 variants. Buildx selects the
+# target platform so npm installs the matching Next.js/SWC native packages.
+FROM cgr.dev/chainguard/node:latest AS builder
+WORKDIR /app
 
-# Accept build arg and set it as env
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 
-# Copy package.json and package-lock.json first
 COPY --chown=node:node package*.json ./
-
-# Install dependencies
 RUN npm ci
 
-# Copy the rest of the code
 COPY --chown=node:node . .
-
-# Build the Next.js app
 RUN npm run build
 
-# Production stage
-FROM cgr.dev/chainguard/node:latest
+FROM cgr.dev/chainguard/node:latest AS runner
+WORKDIR /app
 
-# Copy necessary files from builder
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 
-# Set environment to production
-ENV NODE_ENV production
-
-# Expose port 3000
+ENV NODE_ENV=production
 EXPOSE 3000
-
-# Start the Next.js server
 CMD ["node", "server.js"]

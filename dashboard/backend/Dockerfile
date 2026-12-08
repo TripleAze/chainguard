@@ -1,29 +1,22 @@
-# Build stage using Chainguard Go image
-FROM cgr.dev/chainguard/go:latest as builder
+# BuildKit provides TARGETOS/TARGETARCH for each requested output platform.
+FROM cgr.dev/chainguard/go:latest AS builder
 
-# Set working directory
 WORKDIR /app
 
-# Copy go mod and sum files
 COPY go.mod go.sum ./
-
-# Download dependencies
 RUN go mod download
 
-# Copy the rest of the code
 COPY . .
 
-# Build the Go app as a static binary
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o server main.go
+ARG TARGETOS
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath -ldflags="-s -w" -o /server .
 
-# Final stage using Chainguard distroless static image
+# Chainguard static publishes amd64 and arm64 variants; Buildx selects the
+# matching runtime image for each platform in the OCI index.
 FROM cgr.dev/chainguard/static:latest
+COPY --from=builder /server /server
 
-# Copy the static binary from builder
-COPY --from=builder /app/server /server
-
-# Set the entrypoint
 ENTRYPOINT ["/server"]
-
-# Expose port 8080
 EXPOSE 8080

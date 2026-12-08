@@ -8,18 +8,22 @@ on:
       - "dashboard/backend/**"
       - "dashboard/frontend/**"
       - ".github/workflows/build-dashboard.yml"
+      - ".grype.yaml"
   pull_request:
     branches:
       - main
     paths:
       - "dashboard/backend/**"
       - "dashboard/frontend/**"
+      - ".github/workflows/build-dashboard.yml"
+      - ".grype.yaml"
   workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME_BACKEND: ${{ github.repository }}-dashboard-backend
   IMAGE_NAME_FRONTEND: ${{ github.repository }}-dashboard-frontend
+  PLATFORMS: linux/amd64,linux/arm64
 
 jobs:
   build-push:
@@ -27,12 +31,17 @@ jobs:
     permissions:
       contents: write
       packages: write
+      id-token: write
+      attestations: write
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -56,31 +65,157 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}
 
-      - name: Build and push backend image
+      - name: Build and push backend multi-platform image
         id: build-backend
         uses: docker/build-push-action@v6
         with:
           context: ./dashboard/backend
           file: ./dashboard/backend/Dockerfile
+          platforms: ${{ env.PLATFORMS }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta-backend.outputs.tags }}
           labels: ${{ steps.meta-backend.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=dashboard-backend
+          cache-to: type=gha,mode=max,scope=dashboard-backend
 
-      - name: Build and push frontend image
+      - name: Build and push frontend multi-platform image
         id: build-frontend
         uses: docker/build-push-action@v6
         with:
           context: ./dashboard/frontend
           file: ./dashboard/frontend/Dockerfile
+          platforms: ${{ env.PLATFORMS }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta-frontend.outputs.tags }}
           labels: ${{ steps.meta-frontend.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
           build-args: |
             NEXT_PUBLIC_API_URL=https://atiqabubakar.sbs
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=dashboard-frontend
+          cache-to: type=gha,mode=max,scope=dashboard-frontend
+
+      - name: Install Syft
+        if: github.event_name != 'pull_request'
+        uses: anchore/sbom-action/download-syft@v0
+
+      - name: Install Grype
+        if: github.event_name != 'pull_request'
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh \
+            | sh -s -- -b /usr/local/bin
+
+      - name: Install Cosign
+        if: github.event_name != 'pull_request'
+        uses: sigstore/cosign-installer@v3
+
+      - name: Generate SBOMs and scan both image indexes
+        if: github.event_name != 'pull_request'
+        env:
+          BACKEND_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}
+          BACKEND_DIGEST: ${{ steps.build-backend.outputs.digest }}
+          FRONTEND_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}
+          FRONTEND_DIGEST: ${{ steps.build-frontend.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for name in backend frontend; do
+            upper="$(echo "$name" | tr '[:lower:]' '[:upper:]')"
+            image_var="${upper}_IMAGE"
+            digest_var="${upper}_DIGEST"
+            image="${!image_var}@${!digest_var}"
+            for platform in linux/amd64 linux/arm64; do
+              arch="${platform##*/}"
+              report="${name}-${arch}"
+              syft "$image" --platform "$platform" --output spdx-json="${report}-sbom.spdx.json"
+              scan_status=0
+              grype "sbom:${report}-sbom.spdx.json" --config .grype.yaml --output json --file "${report}-grype.json" || scan_status=$?
+              if [ "$scan_status" -ne 0 ] && [ "$scan_status" -ne 2 ]; then
+                exit "$scan_status"
+              fi
+              grype "sbom:${report}-sbom.spdx.json" --config .grype.yaml --output table --fail-on critical
+            done
+          done
+
+      - name: Sign both image index digests and attach SBOM/vulnerability attestations
+        if: github.event_name != 'pull_request'
+        env:
+          BACKEND_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}
+          BACKEND_DIGEST: ${{ steps.build-backend.outputs.digest }}
+          FRONTEND_IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}
+          FRONTEND_DIGEST: ${{ steps.build-frontend.outputs.digest }}
+          GH_REPOSITORY: ${{ github.repository }}
+          GH_RUN_ID: ${{ github.run_id }}
+          GH_WORKFLOW: ${{ github.workflow }}
+        run: |
+          set -euo pipefail
+          grype_version="$(grype version -o json | jq -r '.version')"
+          db_update="$(grype db status -o json | jq -r '.built // "unknown"')"
+          db_version="$(grype db status -o json | jq -r '.schemaVersion // "unknown"')"
+          scan_time="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+
+          for name in backend frontend; do
+            upper="$(echo "$name" | tr '[:lower:]' '[:upper:]')"
+            image_var="${upper}_IMAGE"
+            digest_var="${upper}_DIGEST"
+            image="${!image_var}@${!digest_var}"
+            cosign sign --yes "$image"
+            for arch in amd64 arm64; do
+              report="${name}-${arch}"
+              cosign attest --yes --predicate "${report}-sbom.spdx.json" --type spdxjson "$image"
+              jq \
+                --arg uri "https://github.com/${GH_REPOSITORY}/actions/runs/${GH_RUN_ID}" \
+                --arg event_id "$GH_RUN_ID" \
+                --arg builder "$GH_WORKFLOW" \
+                --arg grype_version "$grype_version" \
+                --arg db_update "$db_update" \
+                --arg db_version "$db_version" \
+                --arg scan_time "$scan_time" \
+                '{
+                  invocation: {uri: $uri, event_id: $event_id, "builder.id": $builder},
+                  scanner: {
+                    uri: "https://github.com/anchore/grype",
+                    version: $grype_version,
+                    db: {lastUpdate: $db_update, version: $db_version},
+                    result: [
+                      .matches[] | {
+                        vulnerability: {
+                          id: .vulnerability.id,
+                          severity: .vulnerability.severity,
+                          references: (.vulnerability.urls // []),
+                          dataSource: (.vulnerability.dataSource // "")
+                        },
+                        artifact: {
+                          name: .artifact.name,
+                          version: .artifact.version,
+                          type: .artifact.type,
+                          location: ((.artifact.locations // [{}])[0].path // "")
+                        }
+                      }
+                    ]
+                  },
+                  metadata: {scanStartedOn: $scan_time, scanFinishedOn: $scan_time}
+                }' "${report}-grype.json" > "${report}-vuln-predicate.json"
+              cosign attest --yes --predicate "${report}-vuln-predicate.json" --type vuln "$image"
+            done
+          done
+
+      - name: Attest backend image index provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_BACKEND }}
+          subject-digest: ${{ steps.build-backend.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest frontend image index provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME_FRONTEND }}
+          subject-digest: ${{ steps.build-frontend.outputs.digest }}
+          push-to-registry: true
 
       - name: Install yq
         if: github.event_name != 'pull_request'
@@ -89,27 +224,18 @@ jobs:
       - name: Update Kubernetes manifests
         if: github.event_name != 'pull_request'
         run: |
-          # Get the tags from metadata (use first tag as primary)
           BACKEND_TAG=$(echo "${{ steps.meta-backend.outputs.tags }}" | head -n 1)
           FRONTEND_TAG=$(echo "${{ steps.meta-frontend.outputs.tags }}" | head -n 1)
-
-          # If file has multiple --- separated docs, use eval-all with select()
-          # targeting only the field, not the whole document
           yq eval-all '(select(.kind == "Deployment") | .spec.template.spec.containers[0].image) = "'"${BACKEND_TAG}"'"' -i deploy/dashboard-backend.yml
-
           yq eval-all '(select(.kind == "Deployment") | .spec.template.spec.containers[0].image) = "'"${FRONTEND_TAG}"'"' -i deploy/dashboard-frontend.yml
-
           echo "Manifest updated"
-            
+
       - name: Commit and push manifest changes
         if: github.event_name != 'pull_request'
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
           git add deploy/dashboard-backend.yml deploy/dashboard-frontend.yml
-          
-          # Only commit if there are changes
           if git diff --staged --quiet; then
             echo "No manifest changes to commit"
           else
