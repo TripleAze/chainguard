@@ -408,8 +408,14 @@ jobs:
           """)
 
           context = ssl.create_default_context()
-          with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=30) as smtp:
-              smtp.login(username, os.environ["GMAIL_APP_PASSWORD"].replace(" ", ""))
-              smtp.send_message(message, from_addr=username, to_addrs=[recipient])
-          print(f"Notification sent to {recipient}.")
+          try:
+              with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as smtp:
+                  smtp.ehlo()
+                  smtp.starttls(context=context)
+                  smtp.ehlo()
+                  smtp.login(username, os.environ["GMAIL_APP_PASSWORD"].replace(" ", ""))
+                  smtp.send_message(message, from_addr=username, to_addrs=[recipient])
+              print(f"Notification sent to {recipient}.")
+          except (smtplib.SMTPException, OSError) as error:
+              print(f"::warning::Gmail notification was not sent ({type(error).__name__}: {error}). Check the Gmail username, App Password, and account eligibility for App Passwords.")
           PY
