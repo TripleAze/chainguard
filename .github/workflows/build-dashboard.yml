@@ -117,6 +117,7 @@ jobs:
         uses: sigstore/cosign-installer@v3
 
       - name: Generate SBOMs and scan both image indexes
+        id: scan
         if: github.event_name != 'pull_request'
         env:
           BACKEND_IMAGE: ${{ steps.image-refs.outputs.backend }}
@@ -124,7 +125,7 @@ jobs:
           FRONTEND_IMAGE: ${{ steps.image-refs.outputs.frontend }}
           FRONTEND_DIGEST: ${{ steps.build-frontend.outputs.digest }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           for name in backend frontend; do
             upper="$(echo "$name" | tr '[:lower:]' '[:upper:]')"
             image_var="${upper}_IMAGE"
@@ -133,15 +134,122 @@ jobs:
             for platform in linux/amd64 linux/arm64; do
               arch="${platform##*/}"
               report="${name}-${arch}"
-              syft "$image" --platform "$platform" --output spdx-json="${report}-sbom.spdx.json"
+              if ! syft "$image" --platform "$platform" --output spdx-json="${report}-sbom.spdx.json"; then
+                echo "Syft failed for ${image} (${platform})" > "${report}-scan-error.txt"
+                continue
+              fi
               scan_status=0
               grype "sbom:${report}-sbom.spdx.json" --config .grype.yaml --output json --file "${report}-grype.json" || scan_status=$?
               if [ "$scan_status" -ne 0 ] && [ "$scan_status" -ne 2 ]; then
-                exit "$scan_status"
+                echo "Grype failed for ${image} (${platform}) with exit code ${scan_status}" > "${report}-scan-error.txt"
               fi
-              grype "sbom:${report}-sbom.spdx.json" --config .grype.yaml --output table --fail-on critical
             done
           done
+
+      - name: Summarize dashboard vulnerability scans
+        id: scan-summary
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          set -uo pipefail
+          critical_found=false
+          scan_error=false
+          {
+            echo "## Dashboard image vulnerability scan"
+            echo
+            echo "The critical-CVE gate blocks signing and deployment updates when a critical finding is present. Full SBOM and Grype JSON reports are attached as the **dashboard-supply-chain-reports** artifact."
+            echo
+            echo "| Image | Platform | Critical | High | Result |"
+            echo "|---|---|---:|---:|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for name in backend frontend; do
+            for arch in amd64 arm64; do
+              report="${name}-${arch}"
+              if [ -f "${report}-scan-error.txt" ]; then
+                scan_error=true
+                message="$(cat "${report}-scan-error.txt")"
+                echo "| ${name} | linux/${arch} | — | — | Scan error |" >> "$GITHUB_STEP_SUMMARY"
+                {
+                  echo
+                  echo "#### Scan error: ${name} linux/${arch}"
+                  echo
+                  echo "${message}"
+                } >> "$GITHUB_STEP_SUMMARY"
+                continue
+              fi
+              if [ ! -s "${report}-grype.json" ]; then
+                scan_error=true
+                echo "| ${name} | linux/${arch} | — | — | Report missing |" >> "$GITHUB_STEP_SUMMARY"
+                continue
+              fi
+
+              critical="$(jq '[.matches[]? | select((.vulnerability.severity | ascii_upcase) == "CRITICAL")] | length' "${report}-grype.json")"
+              high="$(jq '[.matches[]? | select((.vulnerability.severity | ascii_upcase) == "HIGH")] | length' "${report}-grype.json")"
+              result=PASS
+              if [ "$critical" -gt 0 ]; then
+                result=BLOCKED
+                critical_found=true
+              fi
+              echo "| ${name} | linux/${arch} | ${critical} | ${high} | ${result} |" >> "$GITHUB_STEP_SUMMARY"
+            done
+          done
+
+          if [ "$critical_found" = true ]; then
+            {
+              echo
+              echo "### Critical findings blocking publication"
+              echo
+              echo "| Image | Platform | Package | Installed | Advisory | Fixed in |"
+              echo "|---|---|---|---|---|---|"
+            } >> "$GITHUB_STEP_SUMMARY"
+            for name in backend frontend; do
+              for arch in amd64 arm64; do
+                report="${name}-${arch}"
+                [ -s "${report}-grype.json" ] || continue
+                jq -r --arg image "$name" --arg platform "linux/${arch}" '
+                  .matches[]? |
+                  select((.vulnerability.severity | ascii_upcase) == "CRITICAL") |
+                  "| \($image) | \($platform) | \(.artifact.name // "unknown") | \(.artifact.version // "unknown") | \(.vulnerability.id // "unknown") | \((.vulnerability.fix.versions // []) | join(", ")) |"
+                ' "${report}-grype.json" >> "$GITHUB_STEP_SUMMARY"
+              done
+            done
+            {
+              echo
+              echo "Grype also warns that Go binary symbols were unavailable, so Go findings use module-level matching and may include false positives. The reports above identify the package versions and available fixes for review."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$scan_error" = true ]; then
+            echo "One or more image/platform scans failed or produced no report; publication is blocked." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "critical_findings=${critical_found}" >> "$GITHUB_OUTPUT"
+          echo "scan_error=${scan_error}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload SBOM and vulnerability reports
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-supply-chain-reports
+          path: |
+            backend-*-sbom.spdx.json
+            backend-*-grype.json
+            backend-*-scan-error.txt
+            frontend-*-sbom.spdx.json
+            frontend-*-grype.json
+            frontend-*-scan-error.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Enforce critical CVE gate
+        if: always() && github.event_name != 'pull_request' && (steps.scan-summary.outputs.critical_findings == 'true' || steps.scan-summary.outputs.scan_error == 'true')
+        run: |
+          if [ "${{ steps.scan-summary.outputs.critical_findings }}" = "true" ]; then
+            echo "::error title=Critical CVEs detected::See the run Summary and dashboard-supply-chain-reports artifact for image, architecture, package, advisory, and fixed-version details."
+          fi
+          if [ "${{ steps.scan-summary.outputs.scan_error }}" = "true" ]; then
+            echo "::error title=Image vulnerability scan failed::At least one architecture could not be scanned; publication is blocked. See the run Summary and report artifact."
+          fi
+          exit 1
 
       - name: Sign both image index digests and attach SBOM/vulnerability attestations
         if: github.event_name != 'pull_request'
@@ -247,3 +355,61 @@ jobs:
             git commit -m "chore: update dashboard images to latest tags"
             git push
           fi
+
+  notify:
+    name: Email pipeline result
+    runs-on: ubuntu-latest
+    needs: build-push
+    if: always()
+    timeout-minutes: 2
+    steps:
+      - name: Send Gmail notification
+        env:
+          GMAIL_USERNAME: ${{ secrets.CHAINGUARD_GMAIL_USERNAME }}
+          GMAIL_APP_PASSWORD: ${{ secrets.CHAINGUARD_GMAIL_APP_PASSWORD }}
+          NOTIFY_TO: abu.infra7@gmail.com
+          WORKFLOW_RESULT: ${{ needs.build-push.result }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          COMMIT: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$GMAIL_USERNAME" ] || [ -z "$GMAIL_APP_PASSWORD" ]; then
+            echo "::notice::Email not sent. Configure CHAINGUARD_GMAIL_USERNAME and CHAINGUARD_GMAIL_APP_PASSWORD in repository Actions secrets."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import os
+          import smtplib
+          import ssl
+          from email.message import EmailMessage
+
+          username = os.environ["GMAIL_USERNAME"]
+          recipient = os.environ["NOTIFY_TO"]
+          result = os.environ["WORKFLOW_RESULT"]
+          status = "SUCCEEDED" if result == "success" else result.upper()
+
+          message = EmailMessage()
+          message["Subject"] = f"[ChainGuard] Dashboard pipeline {status}"
+          message["From"] = username
+          message["To"] = recipient
+          message.set_content(f"""ChainGuard dashboard pipeline: {status}
+
+          Workflow: {os.environ['WORKFLOW_NAME']}
+          Repository: {os.environ['REPOSITORY']}
+          Event: {os.environ['EVENT_NAME']}
+          Ref: {os.environ['REF']}
+          Commit: {os.environ['COMMIT']}
+
+          Run details, Summary, and available scan artifacts:
+          {os.environ['RUN_URL']}
+          """)
+
+          context = ssl.create_default_context()
+          with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=30) as smtp:
+              smtp.login(username, os.environ["GMAIL_APP_PASSWORD"].replace(" ", ""))
+              smtp.send_message(message, from_addr=username, to_addrs=[recipient])
+          print(f"Notification sent to {recipient}.")
+          PY
