@@ -64,6 +64,18 @@ for arch in ("amd64", "arm64"):
     require(arch in extract_run, f"child digest extraction must validate linux/{arch}")
 require("Expected exactly one" in extract_run, "child digest extraction must reject missing or duplicate descriptors")
 
+smoke = next((step for step in candidate_steps if "Smoke test frontend AMD64 and ARM64" in step.get("name", "")), None)
+smoke_run = smoke.get("run", "") if smoke else ""
+require(smoke is not None and smoke.get("if") == "github.event_name != 'pull_request'", "candidate frontend smoke test must run only for publishing candidate builds")
+require(smoke.get("env", {}).get("FRONTEND_IMAGE") == "${{ steps.image-refs.outputs.frontend }}", "frontend smoke test must use the candidate repository")
+require(smoke.get("env", {}).get("FRONTEND_CHILD_AMD64") == "${{ steps.platform-digests.outputs.frontend_amd64 }}" and smoke.get("env", {}).get("FRONTEND_CHILD_ARM64") == "${{ steps.platform-digests.outputs.frontend_arm64 }}", "frontend smoke test must use child digests from the just-built OCI index")
+require("--pull=always" in smoke_run and 'child_ref="${FRONTEND_IMAGE}@${child_digest}"' in smoke_run, "frontend smoke test must pull immutable child digests and avoid cached or mutable tags")
+require('docker run --platform "$platform"' in smoke_run and 'for arch in amd64 arm64' in smoke_run, "frontend smoke test must run both target architectures")
+require("process.getuid()" in smoke_run and '"$uid" -eq 0' in smoke_run, "frontend smoke test must fail if the application runs as root")
+require("curl --retry" in smoke_run and 'http://127.0.0.1:${host_port}/' in smoke_run, "frontend smoke test must require a successful HTTP response")
+require('docker image inspect --format' in smoke_run and '!= "$platform"' in smoke_run, "frontend smoke test must confirm the pulled child image architecture")
+require(candidate_steps.index(smoke) > candidate_steps.index(extract), "frontend smoke test must follow child digest extraction")
+
 scan = next((step for step in candidate_steps if step.get("id") == "scan"), None)
 scan_run = scan.get("run", "") if scan else ""
 require('arch="${platform##*/}"' in scan_run and 'child_var="${upper}_CHILD_${arch^^}"' in scan_run, "architecture conversion must map linux/amd64 and linux/arm64 to uppercase environment suffixes")
