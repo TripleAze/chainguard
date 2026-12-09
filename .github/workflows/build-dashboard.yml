@@ -410,6 +410,9 @@ jobs:
           db_update="$(grype db status -o json | jq -r '.built // "unknown"')"
           db_version="$(grype db status -o json | jq -r '.schemaVersion // "unknown"')"
           scan_time="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          vuln_predicate_type="https://github.com/TripleAze/chainguard/attestations/grype-platform/v1"
+          signer_identity="https://github.com/${GH_REPOSITORY}/.github/workflows/build-dashboard.yml@refs/heads/main"
+          oidc_issuer="https://token.actions.githubusercontent.com"
 
           for name in backend frontend; do
             upper="$(echo "$name" | tr '[:lower:]' '[:upper:]')"
@@ -458,7 +461,31 @@ jobs:
                   metadata: {scanStartedOn: $scan_time, scanFinishedOn: $scan_time}
                   ,platform: {os: "linux", architecture: $arch}
                 }' "${report}-grype.json" > "${report}-vuln-predicate.json"
-              cosign attest --yes --predicate "${report}-vuln-predicate.json" --type vuln "$child_ref"
+              # Cosign's built-in vuln type unmarshals into its fixed predicate
+              # schema, which drops unknown fields such as platform. A custom,
+              # versioned predicate URI preserves the signed platform metadata.
+              jq -e --arg arch "$arch" '.platform.os == "linux" and .platform.architecture == $arch' "${report}-vuln-predicate.json" >/dev/null
+              cosign attest --yes --predicate "${report}-vuln-predicate.json" --type "$vuln_predicate_type" "$child_ref"
+
+              # Read back the signed registry evidence before continuing. This
+              # catches schema normalization or loss of platform metadata before
+              # Chaincheck evaluates the candidate indexes.
+              cosign verify-attestation \
+                --type "$vuln_predicate_type" \
+                --certificate-identity "$signer_identity" \
+                --certificate-oidc-issuer "$oidc_issuer" \
+                "$child_ref" > "${report}-vuln-attestation.verified.json"
+              jq -e \
+                --arg arch "$arch" \
+                --arg digest "${child_ref##*@}" \
+                --arg predicate_type "$vuln_predicate_type" \
+                '.payload | @base64d | fromjson
+                 | select(.predicateType == $predicate_type)
+                 | select((.subject | length) == 1)
+                 | select(.subject[0].digest.sha256 == ($digest | sub("^sha256:"; "")))
+                 | .predicate
+                 | select(.platform.os == "linux" and .platform.architecture == $arch)' \
+                "${report}-vuln-attestation.verified.json" >/dev/null
             done
           done
 

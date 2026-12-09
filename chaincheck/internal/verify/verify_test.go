@@ -1,6 +1,7 @@
 package verify
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/TripleAze/chainguard/chaincheck/internal/config"
 	"github.com/TripleAze/chainguard/chaincheck/internal/registry"
+	cosignattestation "github.com/sigstore/cosign/v2/pkg/cosign/attestation"
 )
 
 func fixture(t *testing.T, name string) json.RawMessage {
@@ -69,6 +71,61 @@ func TestWorkflowGeneratedGrypeFixtureReadsMatchArray(t *testing.T) {
 	}
 	if parsed.Platform != "" {
 		t.Fatalf("published fixture unexpectedly claims platform %q", parsed.Platform)
+	}
+}
+
+func TestCosignVulnTypeDropsPlatformButCustomPredicatePreservesIt(t *testing.T) {
+	// This uses the actual workflow-shaped Grype fixture and the Cosign library
+	// version Chaincheck depends on. It reproduces why --type vuln lost the
+	// platform field in the signed payload and guards the custom predicate fix.
+	var predicate map[string]any
+	if err := json.Unmarshal(fixture(t, "workflow-frontend-grype-predicate.json"), &predicate); err != nil {
+		t.Fatal(err)
+	}
+	predicate["platform"] = map[string]any{"os": "linux", "architecture": "amd64"}
+	predicateJSON, err := json.Marshal(predicate)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name         string
+		cosignType   string
+		wantType     string
+		wantPlatform bool
+	}{
+		{name: "Cosign built-in vulnerability type drops extension", cosignType: "vuln", wantType: "https://cosign.sigstore.dev/attestation/vuln/v1", wantPlatform: false},
+		{name: "custom platform-aware type preserves extension", cosignType: vulnPredicateType, wantType: vulnPredicateType, wantPlatform: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			statement, err := cosignattestation.GenerateStatement(cosignattestation.GenerateOpts{
+				Predicate: bytes.NewReader(predicateJSON),
+				Type:      tc.cosignType,
+				Digest:    strings.TrimPrefix("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "sha256:"),
+				Repo:      "ghcr.io/tripleaze/chainguard-dashboard-frontend",
+			})
+			if err != nil {
+				t.Fatalf("generate Cosign statement: %v", err)
+			}
+			encoded, err := json.Marshal(statement)
+			if err != nil {
+				t.Fatalf("marshal Cosign statement: %v", err)
+			}
+			var got struct {
+				PredicateType string         `json:"predicateType"`
+				Predicate     map[string]any `json:"predicate"`
+			}
+			if err := json.Unmarshal(encoded, &got); err != nil {
+				t.Fatalf("decode generated Cosign statement: %v", err)
+			}
+			if got.PredicateType != tc.wantType {
+				t.Fatalf("predicate type = %q, want %q", got.PredicateType, tc.wantType)
+			}
+			_, hasPlatform := got.Predicate["platform"]
+			if hasPlatform != tc.wantPlatform {
+				t.Fatalf("platform present = %t, want %t", hasPlatform, tc.wantPlatform)
+			}
+		})
 	}
 }
 

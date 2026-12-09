@@ -76,7 +76,12 @@ attest = next((step for step in candidate_steps if "Sign both image index" in st
 attest_run = attest.get("run", "") if attest else ""
 require('cosign sign --yes "$image"' in attest_run, "combined indexes must be signed")
 require('--predicate "${report}-sbom.platform.spdx.json" --type spdxjson "$child_ref"' in attest_run, "SBOM must be attested to each child digest")
-require('--predicate "${report}-vuln-predicate.json" --type vuln "$child_ref"' in attest_run, "Grype evidence must be attested to each child digest")
+require('vuln_predicate_type="https://github.com/TripleAze/chainguard/attestations/grype-platform/v1"' in attest_run, "Grype platform evidence must use the versioned custom predicate type")
+require('--predicate "${report}-vuln-predicate.json" --type "$vuln_predicate_type" "$child_ref"' in attest_run, "Grype evidence must be attached to each child digest without Cosign vuln-schema field loss")
+require("cosign verify-attestation" in attest_run and "--certificate-identity \"$signer_identity\"" in attest_run and "--certificate-oidc-issuer \"$oidc_issuer\"" in attest_run, "each published platform predicate must be read back with trusted signer verification")
+require('select(.platform.os == "linux" and .platform.architecture == $arch)' in attest_run, "published signed predicate must retain the expected architecture")
+vuln_source = (root / "chaincheck/internal/verify/vuln.go").read_text()
+require('const vulnPredicateType = "https://github.com/TripleAze/chainguard/attestations/grype-platform/v1"' in vuln_source, "Chaincheck and the publisher must agree on the signed Grype predicate type")
 provenance = [step for step in candidate_steps if step.get("uses", "").startswith("actions/attest-build-provenance@")]
 require(len(provenance) == 2 and all("outputs.digest" in step.get("with", {}).get("subject-digest", "") for step in provenance), "SLSA provenance must use index digests")
 

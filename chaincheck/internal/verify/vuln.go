@@ -10,7 +10,11 @@ import (
 	"github.com/TripleAze/chainguard/chaincheck/internal/report"
 )
 
-const vulnPredicateType = "https://cosign.sigstore.dev/attestation/vuln/v1"
+// Cosign's built-in "vuln" predicate decodes into CosignVulnPredicate, whose
+// schema has no platform field. Use a versioned custom predicate URI so
+// platform attribution remains inside the signed predicate instead of being
+// silently discarded during Cosign statement generation.
+const vulnPredicateType = "https://github.com/TripleAze/chainguard/attestations/grype-platform/v1"
 
 type workflowVulnPredicate struct {
 	Invocation struct {
