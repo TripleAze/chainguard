@@ -249,10 +249,31 @@ jobs:
             fi
 
             host_port="$(docker port "$container_id" 3000/tcp | awk -F: 'END {print $NF}')"
-            if [ -z "$host_port" ] || ! curl --retry 30 --retry-delay 2 --retry-connrefused --max-time 5 --fail --silent --show-error "http://127.0.0.1:${host_port}/" >/dev/null; then
+            http_ready=false
+            fail_smoke() {
               docker logs "$container_id" >&2 || true
-              echo "::error::Frontend ${platform} did not return a successful HTTP response"
+              echo "::error::${1}"
               exit 1
+            }
+            if [ -n "$host_port" ]; then
+              for attempt in {1..30}; do
+                if ! docker inspect --format '{{.State.Running}}' "$container_id" 2>/dev/null | grep -qx true; then
+                  fail_smoke "Frontend ${platform} container exited before becoming HTTP-ready"
+                fi
+                if curl --connect-timeout 2 --max-time 5 --fail --silent "http://127.0.0.1:${host_port}/" >/dev/null 2>&1; then
+                  http_ready=true
+                  break
+                fi
+                if ! docker inspect --format '{{.State.Running}}' "$container_id" 2>/dev/null | grep -qx true; then
+                  fail_smoke "Frontend ${platform} container exited during HTTP readiness checks"
+                fi
+                if [ "$attempt" -lt 30 ]; then
+                  sleep 2
+                fi
+              done
+            fi
+            if [ "$http_ready" != true ]; then
+              fail_smoke "Frontend ${platform} did not return a successful HTTP response after 30 attempts"
             fi
             echo "PASS: frontend ${platform} image ${child_digest} starts, serves HTTP, and runs with UID ${uid}"
             docker rm -f "$container_id" >/dev/null

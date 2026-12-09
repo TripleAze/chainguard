@@ -41,6 +41,7 @@ require(all(step.get("with", {}).get("push") is False for step in validate_build
 require(candidate["if"] == "(github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')", "candidate publishing must only run for trusted main pushes or dispatches")
 require(candidate["permissions"] == {"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"}, "candidate permissions must be scoped to publishing/signing needs")
 require('CMD ["server.js"]' in frontend_dockerfile and 'CMD ["node", "server.js"]' not in frontend_dockerfile, "Chainguard Node entrypoint must receive server.js directly, without a duplicate node argument")
+require("HOSTNAME=0.0.0.0" in frontend_dockerfile, "standalone Next.js server must listen on all container interfaces")
 candidate_builds = [step for step in candidate_steps if step.get("uses", "").startswith("docker/build-push-action@")]
 require(len(candidate_builds) == 2, "candidate must build backend and frontend")
 for step in candidate_builds:
@@ -74,7 +75,11 @@ require(smoke.get("env", {}).get("FRONTEND_CHILD_AMD64") == "${{ steps.platform-
 require("--pull=always" in smoke_run and 'child_ref="${FRONTEND_IMAGE}@${child_digest}"' in smoke_run, "frontend smoke test must pull immutable child digests and avoid cached or mutable tags")
 require('docker run --platform "$platform"' in smoke_run and 'for arch in amd64 arm64' in smoke_run, "frontend smoke test must run both target architectures")
 require("process.getuid()" in smoke_run and '"$uid" -eq 0' in smoke_run, "frontend smoke test must fail if the application runs as root")
-require("curl --retry" in smoke_run and 'http://127.0.0.1:${host_port}/' in smoke_run, "frontend smoke test must require a successful HTTP response")
+require("http_ready=false" in smoke_run and "for attempt in {1..30}" in smoke_run and "sleep 2" in smoke_run and 'http://127.0.0.1:${host_port}/' in smoke_run, "frontend smoke test must poll up to 30 times at two-second intervals")
+require("if curl --connect-timeout" in smoke_run and "http_ready=true" in smoke_run, "frontend smoke test must retry all unsuccessful HTTP responses, including connection resets")
+require("docker inspect --format '{{.State.Running}}' \"$container_id\"" in smoke_run and "grep -qx true" in smoke_run, "frontend smoke test must check container liveness between HTTP attempts")
+require("exited before becoming HTTP-ready" in smoke_run and "exited during HTTP readiness checks" in smoke_run, "frontend smoke test must fail immediately if the container exits")
+require("docker logs \"$container_id\" >&2 || true" in smoke_run and "after 30 attempts" in smoke_run, "frontend smoke test must print logs and fail closed after exhausting readiness attempts")
 require('docker image inspect --format' in smoke_run and '!= "$platform"' in smoke_run, "frontend smoke test must confirm the pulled child image architecture")
 require(candidate_steps.index(smoke) > candidate_steps.index(extract), "frontend smoke test must follow child digest extraction")
 

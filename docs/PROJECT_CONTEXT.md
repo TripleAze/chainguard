@@ -20,6 +20,12 @@ The desired deployment configuration is represented in `deploy/`, `argocd/`, and
 
 The frontend index from that run was `sha256:f6286f4ca445dff634e550d0073b15cf99447856a96cfc056ad731644fb3bcaa`. It remains the previously built candidate image; local Dockerfile edits do not change its contents.
 
+## Latest candidate validation
+
+Candidate run [48353778759](https://github.com/TripleAze/chainguard/actions/runs/48353778759) built and pushed uniquely tagged candidate images, then failed in the frontend runtime smoke test. The AMD64 child passed platform and non-root UID checks, but the HTTP probe received `curl: (56) Recv failure: Connection reset by peer`. ARM64 was not smoke-tested. Syft, Grype, signing, provenance, and Chaincheck were skipped; production promotion was skipped. No release tag or deployment manifest was promoted by that run.
+
+Local, uncommitted remediation sets `HOSTNAME=0.0.0.0` for the standalone Next.js server and updates the smoke test to retry HTTP failures for up to 30 attempts at two-second intervals, checking container liveness and printing logs on failure. Workflow policy tests, Chaincheck wrapper shell tests, YAML parsing, Bash syntax checks, and `git diff --check` passed locally. These changes have not yet been exercised against candidate images; do not claim the HTTP issue is resolved until the next candidate run passes on both architectures.
+
 ## Deployment and approval status
 
 - Argo CD is **not installed on the Jetson** as of this status review. No Jetson deployment is recorded here.
@@ -30,7 +36,7 @@ The frontend index from that run was `sha256:f6286f4ca445dff634e550d0073b15cf994
 
 The available SBOM evidence identifies the versioned `tar@7.5.24` copies under the runtime base image's global npm and node-gyp installations; `tar` is not a declared frontend lockfile dependency. A local, uncommitted change in `dashboard/frontend/Dockerfile` removes those unused tools from the final runtime stage while retaining them in the builder.
 
-Frontend lint, TypeScript checking, and the Next.js production build passed locally. A Docker image build and fresh Grype scan were not run, so the remediation is **not yet confirmed in an image**. The next validation is a fresh candidate build and per-platform Grype scan. Do not claim the findings are eliminated until those reports are inspected. The current successful run predates this Dockerfile change.
+Frontend lint and TypeScript checking passed locally; a fresh production build and Docker image build were not available in the restricted local environment. A fresh Grype scan has not passed, so the tar remediation is **not yet confirmed in an image**. The next validation is a fresh candidate build, successful AMD64/ARM64 runtime smoke tests, and per-platform Grype scans. Do not claim the findings are eliminated until those reports are inspected. The previous successful candidate run predates the Dockerfile cleanup.
 
 ## Documentation caveats
 
