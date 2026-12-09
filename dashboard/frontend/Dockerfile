@@ -30,4 +30,4 @@ COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 ENV NODE_ENV=production
 EXPOSE 3000
 USER node
-CMD ["node", "server.js"]
+CMD ["server.js"]

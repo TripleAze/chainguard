@@ -15,6 +15,7 @@ def require(condition: bool, message: str) -> None:
 root = Path(__file__).resolve().parents[1]
 workflow_path = root / ".github/workflows/build-dashboard.yml"
 workflow_text = workflow_path.read_text()
+frontend_dockerfile = (root / "dashboard/frontend/Dockerfile").read_text()
 workflow = yaml.safe_load(workflow_text)
 jobs = workflow["jobs"]
 validate = jobs["validate-pr"]
@@ -39,6 +40,7 @@ require(all(step.get("with", {}).get("push") is False for step in validate_build
 
 require(candidate["if"] == "(github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')", "candidate publishing must only run for trusted main pushes or dispatches")
 require(candidate["permissions"] == {"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"}, "candidate permissions must be scoped to publishing/signing needs")
+require('CMD ["server.js"]' in frontend_dockerfile and 'CMD ["node", "server.js"]' not in frontend_dockerfile, "Chainguard Node entrypoint must receive server.js directly, without a duplicate node argument")
 candidate_builds = [step for step in candidate_steps if step.get("uses", "").startswith("docker/build-push-action@")]
 require(len(candidate_builds) == 2, "candidate must build backend and frontend")
 for step in candidate_builds:
