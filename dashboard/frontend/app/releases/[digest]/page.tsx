@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import { useParams, useRouter, notFound } from 'next/navigation'
 import { useAuth } from '@/components/AuthProvider'
@@ -53,17 +53,7 @@ export default function ReleasePage() {
 	const [loading, setLoading] = useState(true)
 	const [error, setError] = useState<string | null>(null)
 
-	useEffect(() => {
-		if (!authLoading) {
-			if (user) {
-				loadRelease()
-			} else {
-				setLoading(false)
-			}
-		}
-	}, [authLoading, user, digest])
-
-	const loadRelease = async () => {
+	const loadRelease = useCallback(async () => {
 		setLoading(true)
 		setError(null)
 		try {
@@ -75,7 +65,13 @@ export default function ReleasePage() {
 		} finally {
 			setLoading(false)
 		}
-	}
+	}, [digest])
+
+	useEffect(() => {
+		if (!authLoading && user) {
+			void Promise.resolve().then(loadRelease)
+		}
+	}, [authLoading, user, loadRelease])
 
 	if (authLoading) {
 		return (

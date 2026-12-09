@@ -11,7 +11,6 @@ import {
 interface User {
   login: string
   name: string
-  email: string
   avatar: string
 }
 
@@ -27,35 +26,29 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || ''
-
   useEffect(() => {
-    fetchUser()
+    let active = true
+    fetch('/api/auth/user', { credentials: 'include' })
+      .then(async (res) => {
+        if (res.ok) {
+          const data = await res.json()
+          if (active) setUser(data)
+        }
+      })
+      .catch((err) => console.error('Failed to fetch user:', err))
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
   }, [])
 
-  const fetchUser = async () => {
-    try {
-      const res = await fetch(`${API_URL}/api/auth/user`, {
-        credentials: 'include',
-      })
-      if (res.ok) {
-        const data = await res.json()
-        setUser(data)
-      }
-    } catch (err) {
-      console.error('Failed to fetch user:', err)
-    } finally {
-      setLoading(false)
-    }
-  }
-
   const login = () => {
-    window.location.href = `${API_URL}/api/auth/login`
+    window.location.href = '/api/auth/login'
   }
 
   const logout = async () => {
     try {
-      await fetch(`${API_URL}/api/auth/logout`, {
+      await fetch('/api/auth/logout', {
         method: 'POST',
         credentials: 'include',
       })

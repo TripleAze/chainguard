@@ -1,6 +1,7 @@
 import { Release, Summary, CVETrendResponse, ReleasesResponse } from '@/types/release'
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8080'
+// This helper is for server-side fetches only; browser fetches use relative /api paths.
+const API_BASE = process.env.BACKEND_INTERNAL_URL ?? 'http://localhost:8080'
 
 async function apiFetch<T>(path: string): Promise<T> {
 	const res = await fetch(`${API_BASE}${path}`, {

@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Static policy checks for candidate and production dashboard workflow paths."""
+from pathlib import Path
+import re
+import sys
+
+import yaml
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        sys.exit(f"FAIL: {message}")
+
+
+root = Path(__file__).resolve().parents[1]
+workflow_path = root / ".github/workflows/build-dashboard.yml"
+workflow_text = workflow_path.read_text()
+workflow = yaml.safe_load(workflow_text)
+jobs = workflow["jobs"]
+validate = jobs["validate-pr"]
+candidate = jobs["candidate"]
+release = jobs["release"]
+notify = jobs["notify"]
+validate_steps = validate["steps"]
+candidate_steps = candidate["steps"]
+release_steps = release["steps"]
+candidate_runs = "\n".join(step.get("run", "") for step in candidate_steps)
+candidate_text = "\n".join(str(step) for step in candidate_steps)
+release_text = "\n".join(str(step) for step in release_steps)
+
+require(workflow.get("permissions") == {}, "workflow default permissions must be none")
+require(validate.get("if") == "github.event_name == 'pull_request'", "PR validation must be isolated to pull_request events")
+require(validate.get("permissions") == {"contents": "read"}, "PR validation must have read-only repository permission")
+require(not re.search(r"packages:\s*write|id-token:\s*write|attestations:\s*write", str(validate), re.I), "PR validation must not have publishing or signing permissions")
+require("secrets." not in str(validate), "PR validation must not receive secrets")
+validate_builds = [step for step in validate_steps if step.get("uses", "").startswith("docker/build-push-action@")]
+require(len(validate_builds) == 2, "PR validation must build backend and frontend")
+require(all(step.get("with", {}).get("push") is False for step in validate_builds), "both PR image builds must set push: false")
+
+require(candidate["if"] == "(github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')", "candidate publishing must only run for trusted main pushes or dispatches")
+require(candidate["permissions"] == {"contents": "read", "packages": "write", "id-token": "write", "attestations": "write"}, "candidate permissions must be scoped to publishing/signing needs")
+candidate_builds = [step for step in candidate_steps if step.get("uses", "").startswith("docker/build-push-action@")]
+require(len(candidate_builds) == 2, "candidate must build backend and frontend")
+for step in candidate_builds:
+    require(step["with"]["platforms"] == "${{ env.PLATFORMS }}", f"{step['name']} must target configured architectures")
+    require(step["with"]["push"] == "${{ github.event_name != 'pull_request' }}", "candidate publishing build must retain PR push protection")
+    require("candidate-${{ github.run_id }}-${{ github.run_attempt }}" in step["with"]["tags"], "candidate tag must be unique across retries")
+    require(":main" not in step["with"]["tags"], "candidate build must not publish the mutable main tag")
+require(workflow["env"]["PLATFORMS"] == "linux/amd64,linux/arm64", "both target platforms must be configured")
+
+notify_condition = str(notify.get("if", ""))
+require("github.event_name != 'pull_request'" in notify_condition, "notification must skip pull request events")
+require("github.ref == 'refs/heads/main'" in notify_condition, "notification secrets must only be used for trusted main runs")
+require(notify.get("permissions") == {}, "notification job must have no unnecessary GITHUB_TOKEN permissions")
+require(notify.get("environment", {}).get("name") == "dashboard-notifications", "notification secrets must be isolated in the notifications environment")
+
+extract = next((step for step in candidate_steps if step.get("id") == "platform-digests"), None)
+extract_run = extract.get("run", "") if extract else ""
+require("imagetools inspect --raw" in extract_run, "child digests must be extracted from pushed OCI indexes")
+for arch in ("amd64", "arm64"):
+    require(arch in extract_run, f"child digest extraction must validate linux/{arch}")
+require("Expected exactly one" in extract_run, "child digest extraction must reject missing or duplicate descriptors")
+
+attest = next((step for step in candidate_steps if "Sign both image index" in step.get("name", "")), None)
+attest_run = attest.get("run", "") if attest else ""
+require('cosign sign --yes "$image"' in attest_run, "combined indexes must be signed")
+require('--predicate "${report}-sbom.platform.spdx.json" --type spdxjson "$child_ref"' in attest_run, "SBOM must be attested to each child digest")
+require('--predicate "${report}-vuln-predicate.json" --type vuln "$child_ref"' in attest_run, "Grype evidence must be attested to each child digest")
+provenance = [step for step in candidate_steps if step.get("uses", "").startswith("actions/attest-build-provenance@")]
+require(len(provenance) == 2 and all("outputs.digest" in step.get("with", {}).get("subject-digest", "") for step in provenance), "SLSA provenance must use index digests")
+
+verification = next((step for step in candidate_steps if "Verify both immutable image indexes" in step.get("name", "")), None)
+require(verification and "scripts/verify_dashboard_images.sh" in verification.get("run", ""), "candidate must run Chaincheck against both immutable indexes")
+wrapper = (root / "scripts/verify_dashboard_images.sh").read_text()
+require("--fail-on critical" in wrapper, "Chaincheck must retain critical vulnerability gate")
+for invariant in ("length == 1", 'type == "object"', ".passed == true", '.overall == "PASS"'):
+    require(invariant in wrapper, f"verifier must enforce {invariant}")
+require("verifier_status" in wrapper and "exit 1" in wrapper, "nonzero Chaincheck status must fail the candidate job")
+
+verified_step = next((step for step in candidate_steps if step.get("id") == "verified-candidate"), None)
+require(verified_step is not None, "candidate must have a post-verification output step")
+require(verified_step.get("if", "").startswith("success()"), "candidate outputs must only be assigned after verification success")
+require(verification is not None and candidate_steps.index(verified_step) > candidate_steps.index(verification), "candidate output assignment must follow both Chaincheck checks")
+for key, value in candidate["outputs"].items():
+    require(value.startswith("${{ steps.verified-candidate.outputs."), f"job output {key} must be success-gated")
+require(any(step.get("name") == "Upload verified candidate digests" and step.get("if", "").startswith("success()") for step in candidate_steps), "candidate digest artifact must be success-gated")
+
+dispatch = workflow_text.split("  workflow_dispatch:", 1)[1].split("\nenv:", 1)[0]
+require("release_to_production" in dispatch and "default: false" in dispatch, "release input must default to false")
+release_condition = str(release.get("if", ""))
+require(release.get("needs") == "candidate", "release must depend on successful candidate completion")
+require("github.event_name == 'workflow_dispatch'" in release_condition and "inputs.release_to_production == true" in release_condition and "github.ref == 'refs/heads/main'" in release_condition, "production gate must require manual dispatch, true input, and main")
+require(release.get("environment", {}).get("name") == "dashboard-production", "release must reference dashboard-production environment")
+require(release.get("permissions") == {"contents": "write", "packages": "write"}, "release write permissions must remain job-scoped")
+require(not any(step.get("uses", "").startswith("docker/build-push-action@") for step in release_steps), "production must not rebuild images")
+promote = next((step for step in release_steps if "Promote Chaincheck-verified" in step.get("name", "")), None)
+promote_run = promote.get("run", "") if promote else ""
+require('"${image}@${digest}"' in promote_run, "promotion source must be the immutable candidate index digest")
+require("needs.candidate.outputs.backend_index_digest" in release_text and "needs.candidate.outputs.frontend_index_digest" in release_text, "release must consume exact success-gated candidate index digests")
+require("candidate-" not in promote_run and "docker buildx imagetools inspect --raw \"$tag\"" in promote_run, "release must verify promoted tag but not resolve a candidate source tag")
+require("deploy/dashboard-backend.yml" in release_text and "deploy/dashboard-frontend.yml" in release_text, "only release path may update manifests")
+require("${{ needs.candidate.outputs.backend_image }}@${{ needs.candidate.outputs.backend_index_digest }}" in release_text and "${{ needs.candidate.outputs.frontend_image }}@${{ needs.candidate.outputs.frontend_index_digest }}" in release_text, "manifest image references must be immutable candidate indexes")
+require("git push" in release_text and "git commit" in release_text, "manifest commit belongs only to release path")
+require(not re.search(r"\b(?:kubectl|helm|argocd|flux)\b", candidate_text + release_text, re.I), "workflow must not invoke cluster deployment tools")
+
+print("PASS: PR isolation, candidate gating, verification, notification, and production policy checks")

@@ -3,9 +3,6 @@
 FROM cgr.dev/chainguard/node:latest AS builder
 WORKDIR /app
 
-ARG NEXT_PUBLIC_API_URL
-ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
-
 COPY --chown=node:node package*.json ./
 RUN npm ci
 

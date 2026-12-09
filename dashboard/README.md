@@ -202,20 +202,23 @@ Two report types, generated **client‑side** using `@react-pdf/renderer`:
 ### Backend
 | Variable               | Purpose                                                                 |
 |------------------------|-------------------------------------------------------------------------|
-| `DATABASE_URL`         | PostgreSQL connection string (e.g., `postgres://user:pass@host:5432/db`       |
-| `DASHBOARD_INGEST_KEY`| API key for ingest endpoint authentication                             |
-| `PORT`                 | HTTP port (default: `8080`)                                           |
-| `GITHUB_CLIENT_ID`     | GitHub OAuth client ID (optional, for user auth)                          |
-| `GITHUB_CLIENT_SECRET`| GitHub OAuth client secret (optional)                                  |
-| `GITHUB_CALLBACK_URL` | GitHub OAuth callback URL (optional)                                        |
-| `SESSION_KEY`          | Secret for encrypting session cookies (optional)                        |
-| `GITHUB_ALLOWED_USERS`| Comma‑separated list of allowed GitHub logins (optional)             |
-| `FRONTEND_URL`         | URL of the frontend (optional, default `http://localhost:3000`)             |
+| `APP_ENV`              | Required: `development` or `production`                                 |
+| `DATABASE_URL`         | Required PostgreSQL connection string                                   |
+| `DASHBOARD_INGEST_KEY` | Required key for ingest endpoint authentication                         |
+| `PORT`                 | HTTP port (default: `8080`)                                              |
+| `GITHUB_CLIENT_ID`     | Required in production for GitHub OAuth                                 |
+| `GITHUB_CLIENT_SECRET` | Required in production for GitHub OAuth                                 |
+| `GITHUB_CALLBACK_URL`  | Required HTTPS callback URL in production                               |
+| `SESSION_KEY`          | Required, at least 32 bytes; same value on every backend replica        |
+| `GITHUB_ALLOWED_USERS` | Required in production; comma-separated GitHub logins, matched case-insensitively |
+| `FRONTEND_URL`         | Frontend origin; required HTTPS URL in production                       |
+| `SESSION_DOMAIN`       | Optional cookie domain; leave empty for a host-only cookie              |
+| `SECURE_COOKIES`       | Must be `true` in production; use `false` only for local HTTP development |
 
 ### Frontend
 | Variable               | Purpose                                                                 |
 |------------------------|-------------------------------------------------------------------------|
-| `NEXT_PUBLIC_API_URL`  | Backend API URL (e.g., `http://localhost:8080`)                        |
+| `BACKEND_INTERNAL_URL` | Optional internal backend URL for local `/api` proxying and unused server-fetch helpers; defaults to `http://localhost:8080` |
 
 ---
 
@@ -237,15 +240,17 @@ psql postgres://postgres:secret@localhost:5432/chainguard \
 ### 3. Start Backend
 ```bash
 cd dashboard/backend
+APP_ENV=development \
 DATABASE_URL=postgres://postgres:secret@localhost:5432/chainguard \
 DASHBOARD_INGEST_KEY=my-ingest-key \
+SESSION_KEY="$(openssl rand -hex 32)" \
 go run main.go
 ```
 
 ### 4. Start Frontend
 ```bash
 cd dashboard/frontend
-NEXT_PUBLIC_API_URL=http://localhost:8080 npm run dev
+BACKEND_INTERNAL_URL=http://localhost:8080 npm run dev
 ```
 
 ---

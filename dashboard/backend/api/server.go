@@ -2,9 +2,18 @@
 package api
 
 import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -19,57 +28,121 @@ import (
 
 // Server holds shared dependencies
 type Server struct {
-	pool         *pgxpool.Pool
-	ingestKey    string
-	version      string
-	oauthCfg     *oauth2.Config
-	sessionKey   []byte
-	store        *sessions.CookieStore
-	allowedUsers map[string]bool
-	frontendURL  string
-	mux          *http.ServeMux
+	pool               *pgxpool.Pool
+	ingestKey          string
+	version            string
+	oauthCfg           *oauth2.Config
+	store              *sessions.CookieStore
+	allowedUsers       map[string]bool
+	frontendURL        string
+	allowedOrigin      string
+	oauthTransactions  oauthTransactionStore
+	githubUserEndpoint string
+	now                func() time.Time
+	mux                *http.ServeMux
 }
 
-// NewServer wires up all routes and returns a ready Server
-func NewServer(pool *pgxpool.Pool, ingestKey, version, githubClientID, githubClientSecret, callbackURL, sessionKey string, allowedUsers []string, frontendURL string, sessionDomain string, secureCookies bool) *Server {
-	oauthCfg := &oauth2.Config{
-		ClientID:     githubClientID,
-		ClientSecret: githubClientSecret,
-		RedirectURL:  callbackURL,
-		Scopes:       []string{"read:user", "user:email"},
-		Endpoint:     github.Endpoint,
+const (
+	sessionCookieName = "chainguard-session"
+	sessionMaxAge     = 7 * 24 * time.Hour
+	oauthStateTTL     = 5 * time.Minute
+)
+
+type ServerConfig struct {
+	IngestKey          string
+	Version            string
+	GitHubClientID     string
+	GitHubClientSecret string
+	CallbackURL        string
+	SessionKey         string
+	AllowedUsers       []string
+	FrontendURL        string
+	SessionDomain      string
+	SecureCookies      bool
+	Production         bool
+}
+
+type oauthTransactionStore interface {
+	store(ctx context.Context, stateHash, verifier string, expiresAt time.Time) error
+	consume(ctx context.Context, stateHash string) (string, error)
+}
+
+type postgresOAuthTransactions struct{ pool *pgxpool.Pool }
+
+func (p postgresOAuthTransactions) store(ctx context.Context, stateHash, verifier string, expiresAt time.Time) error {
+	return db.StoreOAuthTransaction(ctx, p.pool, stateHash, verifier, expiresAt)
+}
+
+func (p postgresOAuthTransactions) consume(ctx context.Context, stateHash string) (string, error) {
+	return db.ConsumeOAuthTransaction(ctx, p.pool, stateHash)
+}
+
+// NewServer wires up all routes and validates the security-critical settings.
+func NewServer(pool *pgxpool.Pool, cfg ServerConfig) (*Server, error) {
+	return newServer(pool, postgresOAuthTransactions{pool: pool}, cfg, github.Endpoint.AuthURL, github.Endpoint.TokenURL, "https://api.github.com/user")
+}
+
+func newServer(pool *pgxpool.Pool, transactions oauthTransactionStore, cfg ServerConfig, authURL, tokenURL, githubUserEndpoint string) (*Server, error) {
+	if len([]byte(cfg.SessionKey)) < 32 {
+		return nil, errors.New("SESSION_KEY must contain at least 32 bytes")
+	}
+	allowedOrigin, err := canonicalOrigin(cfg.FrontendURL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid FRONTEND_URL: %w", err)
+	}
+	if cfg.Production && (!cfg.SecureCookies || !strings.HasPrefix(strings.ToLower(cfg.FrontendURL), "https://")) {
+		return nil, errors.New("production requires HTTPS FRONTEND_URL and SECURE_COOKIES=true")
 	}
 
-	store := sessions.NewCookieStore([]byte(sessionKey))
+	oauthCfg := &oauth2.Config{
+		ClientID:     cfg.GitHubClientID,
+		ClientSecret: cfg.GitHubClientSecret,
+		RedirectURL:  cfg.CallbackURL,
+		Scopes:       []string{"read:user"},
+		Endpoint:     oauth2.Endpoint{AuthURL: authURL, TokenURL: tokenURL},
+	}
+
+	hashKey := []byte(cfg.SessionKey)
+	keyDeriver := hmac.New(sha256.New, hashKey)
+	_, _ = keyDeriver.Write([]byte("chainguard-session-encryption-v1"))
+	store := sessions.NewCookieStore(hashKey, keyDeriver.Sum(nil))
+	store.MaxAge(int(sessionMaxAge.Seconds()))
 	store.Options = &sessions.Options{
 		Path:     "/",
-		MaxAge:   86400 * 7, // 1 week
+		MaxAge:   int(sessionMaxAge.Seconds()),
 		HttpOnly: true,
-		Secure:   secureCookies, // Set to true in production
+		Secure:   cfg.SecureCookies,
 		SameSite: http.SameSiteLaxMode,
-		Domain:   sessionDomain,
+		Domain:   cfg.SessionDomain,
 	}
 
 	allowedUsersMap := make(map[string]bool)
-	for _, u := range allowedUsers {
+	for _, u := range cfg.AllowedUsers {
+		u = strings.ToLower(strings.TrimSpace(u))
 		if u != "" {
 			allowedUsersMap[u] = true
 		}
 	}
+	if cfg.Production && len(allowedUsersMap) == 0 {
+		return nil, errors.New("GITHUB_ALLOWED_USERS must be configured in production")
+	}
 
 	s := &Server{
-		pool:         pool,
-		ingestKey:    ingestKey,
-		version:      version,
-		oauthCfg:     oauthCfg,
-		sessionKey:   []byte(sessionKey),
-		store:        store,
-		allowedUsers: allowedUsersMap,
-		frontendURL:  frontendURL,
-		mux:          http.NewServeMux(),
+		pool:               pool,
+		ingestKey:          cfg.IngestKey,
+		version:            cfg.Version,
+		oauthCfg:           oauthCfg,
+		store:              store,
+		allowedUsers:       allowedUsersMap,
+		frontendURL:        cfg.FrontendURL,
+		allowedOrigin:      allowedOrigin,
+		oauthTransactions:  transactions,
+		githubUserEndpoint: githubUserEndpoint,
+		now:                time.Now,
+		mux:                http.NewServeMux(),
 	}
 	s.routes()
-	return s
+	return s, nil
 }
 
 // Listen starts the HTTP server
@@ -89,7 +162,7 @@ func (s *Server) routes() {
 
 	// Dashboard API — requires user auth
 	s.mux.HandleFunc("GET /api/auth/user", s.requireAuth(s.handleUser))
-	s.mux.HandleFunc("POST /api/auth/logout", s.requireAuth(s.handleLogout))
+	s.mux.HandleFunc("POST /api/auth/logout", s.requireAuth(s.requireSameOrigin(s.handleLogout)))
 	s.mux.HandleFunc("GET /api/releases", s.requireAuth(s.handleListReleases))
 	s.mux.HandleFunc("GET /api/releases/{digest}", s.requireAuth(s.handleGetRelease))
 	s.mux.HandleFunc("GET /api/stats", s.requireAuth(s.handleStats))
@@ -101,20 +174,42 @@ func (s *Server) routes() {
 func (s *Server) withMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		if origin == "" {
-			origin = "*"
+		if origin == s.allowedOrigin && origin != "" {
+			w.Header().Set("Access-Control-Allow-Origin", s.allowedOrigin)
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
 		}
-		w.Header().Set("Access-Control-Allow-Origin", origin)
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-		w.Header().Set("Access-Control-Allow-Credentials", "true")
+		if origin != "" {
+			w.Header().Add("Vary", "Origin")
+		}
 		if r.Method == http.MethodOptions {
+			if origin != s.allowedOrigin || origin == "" {
+				s.writeError(w, http.StatusForbidden, "origin is not allowed")
+				return
+			}
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (s *Server) requireSameOrigin(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		if origin == "" {
+			if referer, err := url.Parse(r.Header.Get("Referer")); err == nil {
+				origin = referer.Scheme + "://" + referer.Host
+			}
+		}
+		if origin != s.allowedOrigin || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			s.writeError(w, http.StatusForbidden, "cross-origin request rejected")
+			return
+		}
+		next(w, r)
+	}
 }
 
 func (s *Server) requireAPIKey(next http.HandlerFunc) http.HandlerFunc {
@@ -131,7 +226,7 @@ func (s *Server) requireAPIKey(next http.HandlerFunc) http.HandlerFunc {
 
 func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		session, err := s.store.Get(r, "chainguard-session")
+		session, err := s.store.Get(r, sessionCookieName)
 		if err != nil {
 			s.writeError(w, http.StatusUnauthorized, "invalid session")
 			return
@@ -142,18 +237,14 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		// Check if user is allowed (if allowedUsers is non-empty)
-		if len(s.allowedUsers) > 0 {
-			userLogin, ok := session.Values["user_login"].(string)
-			if !ok {
-				s.writeError(w, http.StatusUnauthorized, "invalid user session")
-				return
-			}
-
-			if !s.allowedUsers[userLogin] {
-				s.writeError(w, http.StatusForbidden, "access denied: this GitHub account is not authorized")
-				return
-			}
+		userLogin, ok := session.Values["user_login"].(string)
+		if !ok {
+			s.writeError(w, http.StatusUnauthorized, "invalid user session")
+			return
+		}
+		if !s.isAllowedUser(userLogin) {
+			s.writeError(w, http.StatusForbidden, "access denied: this GitHub account is not authorized")
+			return
 		}
 
 		next(w, r)
@@ -163,54 +254,107 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 // ── Handlers ──────────────────────────────────────────────────────────────────
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	session, err := s.store.Get(r, "chainguard-session")
+	session, err := s.store.Get(r, sessionCookieName)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "failed to get session")
 		return
 	}
 
-	state := fmt.Sprintf("%d", time.Now().UnixNano())
-	session.Values["oauth_state"] = state
+	state, err := randomToken(32)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "failed to create OAuth transaction")
+		return
+	}
+	verifier, err := randomToken(32)
+	if err != nil {
+		s.writeError(w, http.StatusInternalServerError, "failed to create OAuth transaction")
+		return
+	}
+	challengeBytes := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(challengeBytes[:])
+	stateHashBytes := sha256.Sum256([]byte(state))
+	stateHash := hex.EncodeToString(stateHashBytes[:])
+	expiresAt := s.now().Add(oauthStateTTL)
+	if err := s.oauthTransactions.store(r.Context(), stateHash, verifier, expiresAt); err != nil {
+		s.writeError(w, http.StatusInternalServerError, "failed to create OAuth transaction")
+		return
+	}
+	session.Values["oauth_state_hash"] = stateHash
+	session.Values["oauth_state_expires"] = expiresAt.Unix()
 	if err := session.Save(r, w); err != nil {
 		s.writeError(w, http.StatusInternalServerError, "failed to save session")
 		return
 	}
 
-	http.Redirect(w, r, s.oauthCfg.AuthCodeURL(state), http.StatusFound)
+	http.Redirect(w, r, s.oauthCfg.AuthCodeURL(state,
+		oauth2.SetAuthURLParam("code_challenge", challenge),
+		oauth2.SetAuthURLParam("code_challenge_method", "S256")), http.StatusFound)
 }
 
 func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
-	session, err := s.store.Get(r, "chainguard-session")
+	session, err := s.store.Get(r, sessionCookieName)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "failed to get session")
 		return
 	}
 
-	if r.URL.Query().Get("state") != session.Values["oauth_state"] {
+	state := r.URL.Query().Get("state")
+	stateHash, ok := session.Values["oauth_state_hash"].(string)
+	expiresAt, expiryOK := session.Values["oauth_state_expires"].(int64)
+	if state == "" || !ok || !expiryOK || s.now().Unix() >= expiresAt {
+		s.writeError(w, http.StatusBadRequest, "invalid state parameter")
+		return
+	}
+	stateHashBytes := sha256.Sum256([]byte(state))
+	providedHash := hex.EncodeToString(stateHashBytes[:])
+	if subtle.ConstantTimeCompare([]byte(stateHash), []byte(providedHash)) != 1 {
 		s.writeError(w, http.StatusBadRequest, "invalid state parameter")
 		return
 	}
 
+	verifier, err := s.oauthTransactions.consume(r.Context(), stateHash)
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "invalid state parameter")
+		return
+	}
+	delete(session.Values, "oauth_state_hash")
+	delete(session.Values, "oauth_state_expires")
+	if err := session.Save(r, w); err != nil {
+		s.writeError(w, http.StatusInternalServerError, "failed to consume OAuth transaction")
+		return
+	}
+	if r.URL.Query().Get("error") != "" {
+		s.writeError(w, http.StatusBadRequest, "GitHub authorization was not completed")
+		return
+	}
+
 	code := r.URL.Query().Get("code")
-	token, err := s.oauthCfg.Exchange(r.Context(), code)
+	if code == "" {
+		s.writeError(w, http.StatusBadRequest, "missing authorization code")
+		return
+	}
+	token, err := s.oauthCfg.Exchange(r.Context(), code, oauth2.SetAuthURLParam("code_verifier", verifier))
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "failed to exchange code for token")
 		return
 	}
 
 	client := s.oauthCfg.Client(r.Context(), token)
-	resp, err := client.Get("https://api.github.com/user")
+	resp, err := client.Get(s.githubUserEndpoint)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "failed to get user info")
 		return
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		s.writeError(w, http.StatusInternalServerError, "failed to get user info")
+		return
+	}
 
 	var githubUser struct {
 		Login     string `json:"login"`
 		ID        int    `json:"id"`
 		Name      string `json:"name"`
-		Email     string `json:"email"`
 		AvatarURL string `json:"avatar_url"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&githubUser); err != nil {
@@ -218,8 +362,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if user is allowed
-	if len(s.allowedUsers) > 0 && !s.allowedUsers[githubUser.Login] {
+	if !s.isAllowedUser(githubUser.Login) {
 		session.Values["authenticated"] = false
 		session.Options.MaxAge = -1
 		_ = session.Save(r, w)
@@ -228,9 +371,8 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	session.Values["authenticated"] = true
-	session.Values["user_login"] = githubUser.Login
+	session.Values["user_login"] = strings.ToLower(githubUser.Login)
 	session.Values["user_name"] = githubUser.Name
-	session.Values["user_email"] = githubUser.Email
 	session.Values["user_avatar"] = githubUser.AvatarURL
 	if err := session.Save(r, w); err != nil {
 		s.writeError(w, http.StatusInternalServerError, "failed to save session")
@@ -241,7 +383,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUser(w http.ResponseWriter, r *http.Request) {
-	session, err := s.store.Get(r, "chainguard-session")
+	session, err := s.store.Get(r, sessionCookieName)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "failed to get session")
 		return
@@ -250,13 +392,12 @@ func (s *Server) handleUser(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusOK, map[string]interface{}{
 		"login":  session.Values["user_login"],
 		"name":   session.Values["user_name"],
-		"email":  session.Values["user_email"],
 		"avatar": session.Values["user_avatar"],
 	})
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
-	session, err := s.store.Get(r, "chainguard-session")
+	session, err := s.store.Get(r, sessionCookieName)
 	if err != nil {
 		s.writeError(w, http.StatusInternalServerError, "failed to get session")
 		return
@@ -265,7 +406,6 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	session.Values["authenticated"] = false
 	delete(session.Values, "user_login")
 	delete(session.Values, "user_name")
-	delete(session.Values, "user_email")
 	delete(session.Values, "user_avatar")
 	session.Options.MaxAge = -1
 
@@ -424,6 +564,29 @@ func (s *Server) writeJSON(w http.ResponseWriter, status int, v any) {
 
 func (s *Server) writeError(w http.ResponseWriter, status int, msg string) {
 	s.writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func (s *Server) isAllowedUser(login string) bool {
+	if len(s.allowedUsers) == 0 || strings.TrimSpace(login) == "" {
+		return false
+	}
+	return s.allowedUsers[strings.ToLower(strings.TrimSpace(login))]
+}
+
+func randomToken(size int) (string, error) {
+	data := make([]byte, size)
+	if _, err := rand.Read(data); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(data), nil
+}
+
+func canonicalOrigin(raw string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u == nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return "", errors.New("must be an absolute http(s) origin without path, query, or fragment")
+	}
+	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host), nil
 }
 
 func queryInt(r *http.Request, key string, def int) int {

@@ -6,6 +6,7 @@ import {
 	LineChart, Line, XAxis, YAxis, CartesianGrid,
 	Tooltip, Legend, ResponsiveContainer, Area, ComposedChart
 } from 'recharts'
+import type { TooltipContentProps } from 'recharts'
 import { CVETrendPoint } from '@/types/release'
 
 interface Props {
@@ -13,13 +14,13 @@ interface Props {
 }
 
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+const CustomTooltip = ({ active, payload, label }: TooltipContentProps) => {
 	if (active && payload && payload.length) {
 		return (
 			<div className="bg-gray-950 border border-gray-800 rounded-lg shadow-xl p-4">
 				<p className="text-sm font-medium text-gray-200 mb-3">{label}</p>
 				<div className="space-y-2">
-					{payload.map((entry: any, index: number) => (
+					{payload.map((entry, index) => (
 						<div key={index} className="flex items-center gap-3">
 							<div
 								className="w-2 h-2 rounded-full"
@@ -86,7 +87,7 @@ export default function CVETrendChart({ data }: Props) {
 					allowDecimals={false}
 					tickMargin={10}
 				/>
-				<Tooltip content={<CustomTooltip />} />
+				<Tooltip content={CustomTooltip} />
 				<Legend
 					verticalAlign="top"
 					height={36}

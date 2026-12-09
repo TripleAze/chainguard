@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -64,8 +65,6 @@ var inspectCmd = &cobra.Command{
 			os.Exit(1)
 		}
 
-
-
 		resolvedRef, err := registry.ResolveToDigest(cfg.ImageRef)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error resolving image: %v\n", err)
@@ -87,12 +86,10 @@ var inspectCmd = &cobra.Command{
 		result.SBOM, _ = verify.VerifySBOM(resolvedRef, cfg)
 		result.VulnScan, _ = verify.VerifyVuln(resolvedRef, cfg)
 		result.Provenance, _ = verify.VerifyProvenance(resolvedRef, cfg)
-
-		passed := true
-		if cfg.FailOn == "any" {
-			passed = result.Signature.Passed && result.SBOM.Passed && result.VulnScan.Passed && result.Provenance.Passed
-		} else if cfg.FailOn == "critical" {
-			passed = result.Signature.Passed && result.SBOM.Passed && result.Provenance.Passed && (result.VulnScan.Summary.Critical == 0)
+		passed, policyErr := applyFailOn(&result, cfg.FailOn)
+		if policyErr != nil {
+			fmt.Fprintf(os.Stderr, "Error applying --fail-on policy: %v\n", policyErr)
+			os.Exit(2)
 		}
 
 		if passed {
@@ -113,6 +110,33 @@ var inspectCmd = &cobra.Command{
 			os.Exit(1)
 		}
 	},
+}
+
+// applyFailOn applies the CLI vulnerability threshold without allowing a
+// malformed or missing vulnerability attestation to be treated as clean.
+func applyFailOn(result *report.InspectResult, policy string) (bool, error) {
+	switch policy {
+	case "any":
+		result.Passed = result.Signature.Passed && result.SBOM.Passed && result.VulnScan.Passed && result.Provenance.Passed
+	case "critical":
+		if !result.VulnScan.Passed {
+			result.Passed = false
+		} else if result.VulnScan.Summary.Critical > 0 {
+			result.VulnScan.Passed = false
+			result.VulnScan.Message = fmt.Sprintf("Critical vulnerability threshold exceeded: %d critical finding(s)", result.VulnScan.Summary.Critical)
+			result.Passed = false
+		} else {
+			result.Passed = result.Signature.Passed && result.SBOM.Passed && result.Provenance.Passed
+		}
+	default:
+		return false, errors.New("--fail-on must be either 'any' or 'critical'")
+	}
+	if result.Passed {
+		result.Overall = "PASS"
+	} else {
+		result.Overall = "FAIL"
+	}
+	return result.Passed, nil
 }
 
 var uninstallCmd = &cobra.Command{

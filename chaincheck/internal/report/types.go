@@ -3,14 +3,14 @@ package report
 // InspectResult is the top-level result of a chaincheck inspection.
 // This is what gets serialised to JSON with --output json.
 type InspectResult struct {
-	Image      string          `json:"image"`
-	Digest     string          `json:"digest"`
-	Signature  CheckResult     `json:"signature"`
-	SBOM       SBOMResult      `json:"sbom"`
-	VulnScan   VulnResult      `json:"vuln_scan"`
+	Image      string           `json:"image"`
+	Digest     string           `json:"digest"`
+	Signature  CheckResult      `json:"signature"`
+	SBOM       SBOMResult       `json:"sbom"`
+	VulnScan   VulnResult       `json:"vuln_scan"`
 	Provenance ProvenanceResult `json:"provenance"`
-	Overall    string          `json:"overall"` // "PASS" or "FAIL"
-	Passed     bool            `json:"passed"`
+	Overall    string           `json:"overall"` // "PASS" or "FAIL"
+	Passed     bool             `json:"passed"`
 }
 
 // CheckResult is the base result for any check.
@@ -23,19 +23,28 @@ type CheckResult struct {
 // SBOMResult extends CheckResult with SBOM-specific fields.
 type SBOMResult struct {
 	CheckResult
-	PackageCount int    `json:"package_count,omitempty"`
-	Format       string `json:"format,omitempty"`    // e.g. "spdx-json"
-	SPDXVersion  string `json:"spdx_version,omitempty"`
+	PackageCount int                `json:"package_count,omitempty"`
+	Format       string             `json:"format,omitempty"` // e.g. "spdx-json"
+	SPDXVersion  string             `json:"spdx_version,omitempty"`
+	Platforms    []PlatformEvidence `json:"platforms,omitempty"`
 }
 
 // VulnResult extends CheckResult with vulnerability scan fields.
 type VulnResult struct {
 	CheckResult
-	Scanner        string        `json:"scanner,omitempty"`
-	ScannerVersion string        `json:"scanner_version,omitempty"`
-	DBBuiltAt      string        `json:"db_built_at,omitempty"`
-	Summary        VulnSummary   `json:"summary,omitempty"`
-	Findings       []VulnFinding `json:"findings,omitempty"`
+	Scanner        string             `json:"scanner,omitempty"`
+	ScannerVersion string             `json:"scanner_version,omitempty"`
+	DBBuiltAt      string             `json:"db_built_at,omitempty"`
+	Summary        VulnSummary        `json:"summary,omitempty"`
+	Findings       []VulnFinding      `json:"findings,omitempty"`
+	Platforms      []PlatformEvidence `json:"platforms,omitempty"`
+}
+
+type PlatformEvidence struct {
+	Platform string `json:"platform"`
+	Digest   string `json:"digest,omitempty"`
+	Passed   bool   `json:"passed"`
+	Message  string `json:"message,omitempty"`
 }
 
 // VulnSummary counts findings by severity.

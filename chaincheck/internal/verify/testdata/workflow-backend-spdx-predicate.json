@@ -1,0 +1,1185 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "creationInfo": {
+    "created": "2026-12-08T17:24:30Z",
+    "creators": [
+      "Organization: Anchore, Inc",
+      "Tool: syft-1.42.3"
+    ],
+    "licenseListVersion": "3.28"
+  },
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://anchore.com/syft/image/ghcr.io/tripleaze/chainguard-dashboard-backend-ee4f6812-83b7-4625-a844-36e9ed421d42",
+  "files": [
+    {
+      "SPDXID": "SPDXRef-File-etc-group-0de93c43d9e1c747",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "653881e54e9238d54a26f012762f832a92664d1d"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "91675ab17609ca76b96ba6b9dc52e63fad5d7961e06af099e99f960e0e7f91c2"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/group",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-host.conf-5168d67c8165540f",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "b10cafadc043aec4056a948914f011bc39d2ec13"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "380f5fe21d755923b44203b58ca3c8b9681c485d152bd5d7e3914f67d821d32a"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/host.conf",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-hosts-88df5682cbc103ea",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "043eb324a653456caa1a73e2e2d49f77792bb0c5"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "e3998dbe02b51dada33de87ae43d18a93ab6915b9e34f5a751bf2b9b25a55492"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/hosts",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-nsswitch.conf-77b1a95747d62448",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "ef732648b323a542f701fc1133eb65b9c81adf8d"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "b0e81dd0825cba9e39affd4c64f86e3ab983bb731789f19819215c0eadeab7be"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/nsswitch.conf",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-os-release-9d8ec7ee096c4f62",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "d084668df76a7b28d8fca58f9638c5c5f454c950"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "8209665b39efdb89514d7cadc50b7ffc3e64dff2cd05736cb04ea078a1a9a24a"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/os-release",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-passwd-3612a6cb91bdaa86",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "34a5539a6c6856d93a05e8486a5de7ca14f5d6c6"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "2670fd0e4974536004bdf2eb777a654c0ac46d5174ba912201a8ede6482b76af"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/passwd",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-profile-da5e043d1d4fb2d4",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "f6cc37326b1a4eca889f4cb6253e36e7a876fdff"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "24f1f6128f240648abb57b5b4a6f05ddeb65c73090b75bf1c879ed95f969a741"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/profile",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-profile.d-locale.sh-3344ac45af69c6bb",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "4bc8fe596ef5996c5f572f32b61a94ec7515a01c"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "84eb9034099d759ff08e6da5a731cacfc63a319547ad0f1dfc1c64853aca93f2"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/profile.d/locale.sh",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-protocols-69370b68cbbeb50d",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "a262a5a77be01aad99a98cf20ff28735da3cac37"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "a90a2be9c2a88be6fbfc1fc73ba76f34698377bb19513e5de503dbb0bfe13be1"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/protocols",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-secfixes.d-wolfi-4990a6613b3d71bf",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "5fff5aea306234708b1952c565904638ddb8c477"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "fe0d31329e650f504c836dc259f5509cbfe6431920bf4b2b5b1d75dd02083145"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/secfixes.d/wolfi",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-services-6e79939208c554ba",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "f64a3b2dca02d14c54359aaf7e2778e94e18f2f1"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "2a0b38b5fb03512134c9d9cf2e73a8ab4cbc3f6de95ee19dfe4b290268109493"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/services",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-shadow-46281ff736747d31",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "f3b6b84b49521f3ffd08546c10f48f30ca605dde"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "988a3eb8b10d8a21c6d1a657bfe60607875b8a8fced719bbc2cb76036602ac44"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/shadow",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-shells-0d5e0ddf89d5b166",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "611f0df9a9db1911e7f93d8cc229ef6248026048"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "35fa7f9244d299e08104d223b43e92d746dadb7d7b2d7df6281a60f675b0237d"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/shells",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-etc-ssl-certs-ca-certificates.crt-8ed8fc7b836bacc5",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "cdf8883580dc5d4485fd889e0e948d871b34241c"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "156a69a7e43e6196526c2df75a46163eae8dc97e94f0d19ee28a9ddffc221e3e"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "etc/ssl/certs/ca-certificates.crt",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-server-9ed420a29585a21d",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "53838c62004ea71d54d3c3d88e99f3b9554b01d6"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "18026cd51b5e362d5ca423cc84d772913653f7a1a2eaa743efdc9db9769d5a0c"
+        }
+      ],
+      "comment": "layerID: sha256:4143290b33599a4de8c380a18503cad416e337cb926855ca29f8a6979de4f891",
+      "copyrightText": "NOASSERTION",
+      "fileName": "server",
+      "fileTypes": [
+        "APPLICATION",
+        "BINARY"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-usr-lib-apk-db-installed-c3752ef1b32b02e7",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "7516619bb8d73af7394e8dd3f92c6ede7e3bc43f"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "d73f1fbad3ec7113a3adc451e20f010aec6788495385c2e938dc52a3dbb6ae52"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "usr/lib/apk/db/installed",
+      "fileTypes": [
+        "TEXT"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-...ca-certificates-bundle-20261118-r0.spdx.json-24ec0d4f600c39f3",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "5e45041eef8c050f94dc70db48396f3d8783f111"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "0fb6bd77fcf66d9678a330a238b552a767674336d16f9433dda43fa3a92bbc16"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "var/lib/db/sbom/ca-certificates-bundle-20261118-r0.spdx.json",
+      "fileTypes": [
+        "APPLICATION"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-File-...wolfi-baselayout-20230201-r31.spdx.json-6a5fcd25727a2169",
+      "checksums": [
+        {
+          "algorithm": "SHA1",
+          "checksumValue": "e9131d68cd7328b1d19974e160e7f665133bdfca"
+        },
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "917156d7cc8f457ff7529a165fc90695ba61b938b29cc4ace1266a8512191db1"
+        }
+      ],
+      "comment": "layerID: sha256:6574baa14eadc6a7df20394d81ae538d1f91e09be31bb1e82505e4c8c4e74c1c",
+      "copyrightText": "NOASSERTION",
+      "fileName": "var/lib/db/sbom/wolfi-baselayout-20230201-r31.spdx.json",
+      "fileTypes": [
+        "APPLICATION"
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseInfoInFiles": [
+        "NOASSERTION"
+      ]
+    }
+  ],
+  "name": "ghcr.io/tripleaze/chainguard-dashboard-backend",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-apk-ca-certificates-bundle-c6f688c299bed4e7",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:ca-certificates-bundle:ca-certificates-bundle:20261118-r0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:ca-certificates-bundle:ca_certificates_bundle:20261118-r0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:ca_certificates_bundle:ca-certificates-bundle:20261118-r0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:ca_certificates_bundle:ca_certificates_bundle:20261118-r0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:ca-certificates:ca-certificates-bundle:20261118-r0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:ca-certificates:ca_certificates_bundle:20261118-r0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:ca_certificates:ca-certificates-bundle:20261118-r0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:ca_certificates:ca_certificates_bundle:20261118-r0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:ca:ca-certificates-bundle:20261118-r0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:ca:ca_certificates_bundle:20261118-r0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:apk/wolfi/ca-certificates-bundle@20261118-r0?arch=aarch64\u0026distro=wolfi-20230201\u0026upstream=ca-certificates",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": true,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "(MPL-2.0 AND MIT)",
+      "name": "ca-certificates-bundle",
+      "originator": "Person: wolfi",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "d630c9bdfdd4bf1f9bec383fa2d9b18f79cda215"
+      },
+      "sourceInfo": "acquired package info from APK DB: /usr/lib/apk/db/installed",
+      "supplier": "Person: wolfi",
+      "versionInfo": "20261118-r0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-github.com-TripleAze-chainguard-dashboard-backend-d9106aa50b9a98ec",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:TripleAze:chainguard\\/dashboard\\/backend:*:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/github.com/TripleAze/chainguard/dashboard/backend",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "github.com/TripleAze/chainguard/dashboard/backend",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "UNKNOWN"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-github.com-gorilla-securecookie-8393f53adf3d0ee1",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "6022162f9e9dbedafbdebebbd79989b3966f86d9d8ef7841bc417c9170fc78f0"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:gorilla:securecookie:v1.1.2:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/github.com/gorilla/securecookie@v1.1.2",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "github.com/gorilla/securecookie",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "v1.1.2"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-github.com-gorilla-sessions-c0e610b8cfd9b7f0",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "9292183a9fe88ba306fe9e4f83102953cb2bb12c3db6e15bb78e8bb7b6aecea4"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:gorilla:sessions:v1.4.0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/github.com/gorilla/sessions@v1.4.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "github.com/gorilla/sessions",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "v1.4.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-github.com-jackc-pgpassfile-bddb077b0ec527cc",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "ffa1e6ab2d774acdb30aaeb655d346f2d335c1c867f338d218e049ea2729b083"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:jackc:pgpassfile:v1.0.0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/github.com/jackc/pgpassfile@v1.0.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "github.com/jackc/pgpassfile",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "v1.0.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-github.com-jackc-pgservicefile-96981a574cdc9430",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "882127a287bb525c0e418a4a16105a6cf322e1a3407e83833c414d8809c2971a"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:jackc:pgservicefile:v0.0.0-20240606120523-5a60cdf6a761:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/github.com/jackc/pgservicefile@v0.0.0-20240606120523-5a60cdf6a761",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "github.com/jackc/pgservicefile",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "v0.0.0-20240606120523-5a60cdf6a761"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-github.com-jackc-pgx-v5-c42e66ae22c09dbe",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "1e5d3c93ae26694d27ad1c955046f00a72bafe04f412132bb40a811f3f7f800e"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:jackc:pgx\\/v5:v5.13.0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/github.com/jackc/pgx/v5@v5.13.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "github.com/jackc/pgx/v5",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "v5.13.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-github.com-jackc-puddle-v2-c4ac5b678c9d86da",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "7fc1e84442126f797978ef5ca0f80aed4de128b8561a890e155713865e63adaa"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:jackc:puddle\\/v2:v2.2.3:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/github.com/jackc/puddle/v2@v2.2.3",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "github.com/jackc/puddle/v2",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "v2.2.3"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-github.com-joho-godotenv-32db8e97bc881b34",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "ede2cbffe1d118b63495dcdf18c79091beef31dd1ab3809f62f515ccbab0d0dd"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:joho:godotenv:v1.5.1:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/github.com/joho/godotenv@v1.5.1",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "github.com/joho/godotenv",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "v1.5.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-golang.org-x-oauth2-b1b7ba5099b05606",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "a5e67fd73dbb7e2f6150e142019687caba561b99707b444910411e1f44e1948b"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:golang:x\\/oauth2:v0.36.0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/golang.org/x/oauth2@v0.36.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "golang.org/x/oauth2",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "v0.36.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-golang.org-x-sync-1954a7a0c0557cc4",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "7499e27ebd27315f3f4819c1bdda387921869eb7373b8145c7a22abed2dc991b"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:golang:x\\/sync:v0.25.0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/golang.org/x/sync@v0.25.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "golang.org/x/sync",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "v0.25.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-golang.org-x-text-a1d31efd8d95688d",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "608b5da7f9903469ec9ab82971d039c90ddb9d1c427e8fd38ff881c865bd186a"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:golang:text:v0.44.0:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/golang.org/x/text@v0.44.0",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "golang.org/x/text",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "v0.44.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-go-module-stdlib-8022ddeacf357f21",
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:golang:go:1.27.4:-:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:golang/stdlib@1.27.4",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "name": "stdlib",
+      "sourceInfo": "acquired package info from go module information: /server",
+      "supplier": "NOASSERTION",
+      "versionInfo": "go1.27.4"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4",
+      "copyrightText": "NOASSERTION",
+      "description": "baselayout data for Wolfi",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:wolfi-baselayout:wolfi-baselayout:20230201-r31:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:wolfi-baselayout:wolfi_baselayout:20230201-r31:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:wolfi_baselayout:wolfi-baselayout:20230201-r31:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:wolfi_baselayout:wolfi_baselayout:20230201-r31:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:wolfi:wolfi-baselayout:20230201-r31:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "SECURITY",
+          "referenceLocator": "cpe:2.3:a:wolfi:wolfi_baselayout:20230201-r31:*:*:*:*:*:*:*",
+          "referenceType": "cpe23Type"
+        },
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:apk/wolfi/wolfi-baselayout@20230201-r31?arch=aarch64\u0026distro=wolfi-20230201",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": true,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "name": "wolfi-baselayout",
+      "originator": "Person: wolfi",
+      "packageVerificationCode": {
+        "packageVerificationCodeValue": "4e53e5b4fbeba6a6d0742164d06c0f00bb0c4798"
+      },
+      "sourceInfo": "acquired package info from APK DB: /usr/lib/apk/db/installed",
+      "supplier": "Person: wolfi",
+      "versionInfo": "20230201-r31"
+    },
+    {
+      "SPDXID": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "fdb717a46ed60c89008309438990bb8be7113c43d55f854d0d6003d125ab597f"
+        }
+      ],
+      "copyrightText": "NOASSERTION",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:oci/ghcr.io%2Ftripleaze%2Fchainguard-dashboard-backend@sha256%3Afdb717a46ed60c89008309438990bb8be7113c43d55f854d0d6003d125ab597f?arch=arm64",
+          "referenceType": "purl"
+        }
+      ],
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "ghcr.io/tripleaze/chainguard-dashboard-backend",
+      "primaryPackagePurpose": "CONTAINER",
+      "supplier": "NOASSERTION",
+      "versionInfo": "sha256:4d3464ce0a58d7188ae99f16e5ac0823d7a787587437f468611433bf854e8215"
+    }
+  ],
+  "relationships": [
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-shells-0d5e0ddf89d5b166",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-group-0de93c43d9e1c747",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-profile.d-locale.sh-3344ac45af69c6bb",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-passwd-3612a6cb91bdaa86",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-shadow-46281ff736747d31",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-secfixes.d-wolfi-4990a6613b3d71bf",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-host.conf-5168d67c8165540f",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-protocols-69370b68cbbeb50d",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-...wolfi-baselayout-20230201-r31.spdx.json-6a5fcd25727a2169",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-services-6e79939208c554ba",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-nsswitch.conf-77b1a95747d62448",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-hosts-88df5682cbc103ea",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-os-release-9d8ec7ee096c4f62",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-profile-da5e043d1d4fb2d4",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-...ca-certificates-bundle-20261118-r0.spdx.json-24ec0d4f600c39f3",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-ca-certificates-bundle-c6f688c299bed4e7"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-File-etc-ssl-certs-ca-certificates.crt-8ed8fc7b836bacc5",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-Package-apk-ca-certificates-bundle-c6f688c299bed4e7"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-apk-ca-certificates-bundle-c6f688c299bed4e7",
+      "relationshipType": "DEPENDENCY_OF",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4",
+      "relationshipType": "DEPENDENCY_OF",
+      "spdxElementId": "SPDXRef-Package-apk-ca-certificates-bundle-c6f688c299bed4e7"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-golang.org-x-sync-1954a7a0c0557cc4"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-github.com-joho-godotenv-32db8e97bc881b34"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-stdlib-8022ddeacf357f21"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-github.com-gorilla-securecookie-8393f53adf3d0ee1"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-usr-lib-apk-db-installed-c3752ef1b32b02e7",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-github.com-jackc-pgservicefile-96981a574cdc9430"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-golang.org-x-text-a1d31efd8d95688d"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-golang.org-x-oauth2-b1b7ba5099b05606"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-github.com-jackc-pgpassfile-bddb077b0ec527cc"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-github.com-gorilla-sessions-c0e610b8cfd9b7f0"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-github.com-jackc-pgx-v5-c42e66ae22c09dbe"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-github.com-jackc-puddle-v2-c4ac5b678c9d86da"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-usr-lib-apk-db-installed-c3752ef1b32b02e7",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-apk-ca-certificates-bundle-c6f688c299bed4e7"
+    },
+    {
+      "comment": "evident-by: indicates the package's existence is evident by the given file",
+      "relatedSpdxElement": "SPDXRef-File-server-9ed420a29585a21d",
+      "relationshipType": "OTHER",
+      "spdxElementId": "SPDXRef-Package-go-module-github.com-TripleAze-chainguard-dashboard-backend-d9106aa50b9a98ec"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-apk-ca-certificates-bundle-c6f688c299bed4e7",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-github.com-TripleAze-chainguard-dashboard-backend-d9106aa50b9a98ec",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-github.com-gorilla-securecookie-8393f53adf3d0ee1",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-github.com-gorilla-sessions-c0e610b8cfd9b7f0",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-github.com-jackc-pgpassfile-bddb077b0ec527cc",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-github.com-jackc-pgservicefile-96981a574cdc9430",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-github.com-jackc-pgx-v5-c42e66ae22c09dbe",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-github.com-jackc-puddle-v2-c4ac5b678c9d86da",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-github.com-joho-godotenv-32db8e97bc881b34",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-golang.org-x-oauth2-b1b7ba5099b05606",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-golang.org-x-sync-1954a7a0c0557cc4",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-golang.org-x-text-a1d31efd8d95688d",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-go-module-stdlib-8022ddeacf357f21",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-Package-apk-wolfi-baselayout-8f566c2ee1db1ad4",
+      "relationshipType": "CONTAINS",
+      "spdxElementId": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend"
+    },
+    {
+      "relatedSpdxElement": "SPDXRef-DocumentRoot-Image-ghcr.io-tripleaze-chainguard-dashboard-backend",
+      "relationshipType": "DESCRIBES",
+      "spdxElementId": "SPDXRef-DOCUMENT"
+    }
+  ],
+  "spdxVersion": "SPDX-2.3"
+}

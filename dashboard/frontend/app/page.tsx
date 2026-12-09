@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import { useAuth } from '@/components/AuthProvider'
 import Header from '@/components/Header'
@@ -42,15 +42,7 @@ export default function DashboardPage() {
 	const [cveTrend, setCveTrend] = useState<CVETrendResponse | null>(null)
 	const [error, setError] = useState<string | null>(null)
 
-	useEffect(() => {
-		if (!authLoading && user) {
-			loadData()
-		} else if (!authLoading && !user) {
-			setDataLoading(false)
-		}
-	}, [authLoading, user])
-
-	const loadData = async () => {
+	const loadData = useCallback(async () => {
 		setDataLoading(true)
 		setError(null)
 		try {
@@ -68,7 +60,13 @@ export default function DashboardPage() {
 		} finally {
 			setDataLoading(false)
 		}
-	}
+	}, [])
+
+	useEffect(() => {
+		if (!authLoading && user) {
+			void Promise.resolve().then(loadData)
+		}
+	}, [authLoading, user, loadData])
 
 	if (authLoading) {
 		return (
