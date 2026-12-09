@@ -13,6 +13,41 @@ exit "${FAKE_EXIT:-0}"
 FAKE
 chmod +x "$fake_chaincheck"
 
+# Regression for the workflow's former `${!upper}_IMAGE` expansion, which
+# expands an unset variable named by `upper` under `set -u`.
+if bash -u -c 'set -u; upper=BACKEND; : "${!upper}_IMAGE"' >/dev/null 2>&1; then
+	echo 'FAIL: the original invalid indirect expansion unexpectedly succeeded' >&2
+	exit 1
+fi
+
+resolve_child_ref() {
+	local name="$1" platform="$2" upper image_var digest_var arch child_var image child_digest
+	upper="$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
+	image_var="${upper}_IMAGE"
+	digest_var="${upper}_DIGEST"
+	image="${!image_var}"
+	arch="${platform##*/}"
+	child_var="${upper}_CHILD_${arch^^}"
+	child_digest="${!child_var}"
+	# Reading the parent digest too exercises the lookup used by extraction.
+	: "${!digest_var}"
+	printf '%s@%s' "$image" "$child_digest"
+}
+
+BACKEND_IMAGE=ghcr.io/example/backend
+BACKEND_DIGEST=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+BACKEND_CHILD_AMD64=sha256:1111111111111111111111111111111111111111111111111111111111111111
+BACKEND_CHILD_ARM64=sha256:2222222222222222222222222222222222222222222222222222222222222222
+FRONTEND_IMAGE=ghcr.io/example/frontend
+FRONTEND_DIGEST=sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+FRONTEND_CHILD_AMD64=sha256:3333333333333333333333333333333333333333333333333333333333333333
+FRONTEND_CHILD_ARM64=sha256:4444444444444444444444444444444444444444444444444444444444444444
+[[ "$(resolve_child_ref backend linux/amd64)" == "ghcr.io/example/backend@${BACKEND_CHILD_AMD64}" ]]
+[[ "$(resolve_child_ref backend linux/arm64)" == "ghcr.io/example/backend@${BACKEND_CHILD_ARM64}" ]]
+[[ "$(resolve_child_ref frontend linux/amd64)" == "ghcr.io/example/frontend@${FRONTEND_CHILD_AMD64}" ]]
+[[ "$(resolve_child_ref frontend linux/arm64)" == "ghcr.io/example/frontend@${FRONTEND_CHILD_ARM64}" ]]
+echo 'PASS: indirect environment lookup and AMD64/ARM64 name conversion'
+
 run_verifier() {
 	local response="$1" exit_code="$2"
 	env \

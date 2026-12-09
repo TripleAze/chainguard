@@ -183,8 +183,10 @@ jobs:
           : > child-manifest-digests.txt
           for name in backend frontend; do
             upper="$(echo "$name" | tr '[:lower:]' '[:upper:]')"
-            image="${!upper}_IMAGE"
-            index_digest="${!upper}_DIGEST"
+            image_var="${upper}_IMAGE"
+            digest_var="${upper}_DIGEST"
+            image="${!image_var}"
+            index_digest="${!digest_var}"
             index_ref="${image}@${index_digest}"
             echo "${name} index ${index_digest}" | tee -a child-manifest-digests.txt >> "$GITHUB_STEP_SUMMARY"
             docker buildx imagetools inspect --raw "$index_ref" > "${name}-index.json"
@@ -250,14 +252,24 @@ jobs:
               child_var="${upper}_CHILD_${arch^^}"
               child_ref="${!image_var}@${!child_var}"
               report="${name}-${arch}"
-              if ! syft "$child_ref" --output spdx-json="${report}-sbom.spdx.json"; then
+              sbom_file="${report}-sbom.spdx.json"
+              grype_file="${report}-grype.json"
+              if ! syft "$child_ref" --output spdx-json="$sbom_file"; then
                 echo "Syft failed for ${child_ref} (${platform})" > "${report}-scan-error.txt"
                 continue
               fi
+              if [ ! -s "$sbom_file" ] || ! jq -e 'type == "object" and (.spdxVersion | type == "string") and (.packages | type == "array")' "$sbom_file" >/dev/null 2>&1; then
+                echo "Syft produced a missing or malformed SPDX SBOM for ${child_ref} (${platform})" > "${report}-scan-error.txt"
+                continue
+              fi
               scan_status=0
-              grype "sbom:${report}-sbom.spdx.json" --config .grype.yaml --output json --file "${report}-grype.json" || scan_status=$?
+              grype "sbom:${sbom_file}" --config .grype.yaml --output json --file "$grype_file" || scan_status=$?
               if [ "$scan_status" -ne 0 ] && [ "$scan_status" -ne 2 ]; then
                 echo "Grype failed for ${image} (${platform}) with exit code ${scan_status}" > "${report}-scan-error.txt"
+                continue
+              fi
+              if [ ! -s "$grype_file" ] || ! jq -e 'type == "object" and (.matches | type == "array") and all(.matches[]; (.vulnerability.severity | type == "string"))' "$grype_file" >/dev/null 2>&1; then
+                echo "Grype produced a missing or malformed JSON report for ${image} (${platform})" > "${report}-scan-error.txt"
               fi
             done
           done
@@ -296,6 +308,17 @@ jobs:
               if [ ! -s "${report}-grype.json" ]; then
                 scan_error=true
                 echo "| ${name} | linux/${arch} | — | — | Report missing |" >> "$GITHUB_STEP_SUMMARY"
+                continue
+              fi
+
+              if [ ! -s "${report}-sbom.spdx.json" ] || ! jq -e 'type == "object" and (.spdxVersion | type == "string") and (.packages | type == "array")' "${report}-sbom.spdx.json" >/dev/null 2>&1; then
+                scan_error=true
+                echo "| ${name} | linux/${arch} | — | — | SBOM missing or malformed |" >> "$GITHUB_STEP_SUMMARY"
+                continue
+              fi
+              if ! jq -e 'type == "object" and (.matches | type == "array") and all(.matches[]; (.vulnerability.severity | type == "string"))' "${report}-grype.json" >/dev/null 2>&1; then
+                scan_error=true
+                echo "| ${name} | linux/${arch} | — | — | Grype report malformed |" >> "$GITHUB_STEP_SUMMARY"
                 continue
               fi
 
@@ -562,8 +585,10 @@ jobs:
           set -euo pipefail
           for name in backend frontend; do
             upper="$(echo "$name" | tr '[:lower:]' '[:upper:]')"
-            image="${!upper}_IMAGE"
-            digest="${!upper}_DIGEST"
+            image_var="${upper}_IMAGE"
+            digest_var="${upper}_DIGEST"
+            image="${!image_var}"
+            digest="${!digest_var}"
             tags_var="${upper}_TAGS"
             while IFS= read -r tag; do
               [ -n "$tag" ] || continue

@@ -57,9 +57,20 @@ require(notify.get("environment", {}).get("name") == "dashboard-notifications", 
 extract = next((step for step in candidate_steps if step.get("id") == "platform-digests"), None)
 extract_run = extract.get("run", "") if extract else ""
 require("imagetools inspect --raw" in extract_run, "child digests must be extracted from pushed OCI indexes")
+require('image_var="${upper}_IMAGE"' in extract_run and 'image="${!image_var}"' in extract_run, "image environment lookup must use a variable-name indirection")
+require('digest_var="${upper}_DIGEST"' in extract_run and 'index_digest="${!digest_var}"' in extract_run, "index digest environment lookup must use a variable-name indirection")
+require("${!upper}_IMAGE" not in workflow_text and "${!upper}_DIGEST" not in workflow_text, "invalid indirect expansion must not recur")
 for arch in ("amd64", "arm64"):
     require(arch in extract_run, f"child digest extraction must validate linux/{arch}")
 require("Expected exactly one" in extract_run, "child digest extraction must reject missing or duplicate descriptors")
+
+scan = next((step for step in candidate_steps if step.get("id") == "scan"), None)
+scan_run = scan.get("run", "") if scan else ""
+require('arch="${platform##*/}"' in scan_run and 'child_var="${upper}_CHILD_${arch^^}"' in scan_run, "architecture conversion must map linux/amd64 and linux/arm64 to uppercase environment suffixes")
+for arch in ("amd64", "arm64"):
+    require(f"linux/{arch}" in scan_run, f"scan loop must retain linux/{arch}")
+require("SPDX SBOM" in scan_run and '(.matches | type == "array")' in scan_run, "missing or malformed SBOM and Grype reports must fail closed")
+require("scan_status" in scan_run and '"$scan_status" -ne 2' in scan_run, "Grype findings exit status 2 must remain distinct from scanner errors")
 
 attest = next((step for step in candidate_steps if "Sign both image index" in step.get("name", "")), None)
 attest_run = attest.get("run", "") if attest else ""
@@ -76,6 +87,11 @@ require("--fail-on critical" in wrapper, "Chaincheck must retain critical vulner
 for invariant in ("length == 1", 'type == "object"', ".passed == true", '.overall == "PASS"'):
     require(invariant in wrapper, f"verifier must enforce {invariant}")
 require("verifier_status" in wrapper and "exit 1" in wrapper, "nonzero Chaincheck status must fail the candidate job")
+
+release_promote = next((step for step in release_steps if "Promote Chaincheck-verified" in step.get("name", "")), None)
+release_run = release_promote.get("run", "") if release_promote else ""
+require('image_var="${upper}_IMAGE"' in release_run and 'image="${!image_var}"' in release_run, "release image lookup must avoid invalid indirect expansion")
+require('digest_var="${upper}_DIGEST"' in release_run and 'digest="${!digest_var}"' in release_run, "release digest lookup must avoid invalid indirect expansion")
 
 verified_step = next((step for step in candidate_steps if step.get("id") == "verified-candidate"), None)
 require(verified_step is not None, "candidate must have a post-verification output step")
