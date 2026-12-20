@@ -43,3 +43,20 @@ dashboard/backend/.env
 deploy/dashboard-backend-secret.yml
 deploy/dashboard-db-secret.yml
 
+# Local environment variants; keep shareable templates tracked
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+!.env.*.example
+!.env.*.sample
+!.env.*.template
+
+# Generated local deployment secrets; keep ExternalSecret resources tracked
+/deploy/chainguard/dashboard-backend-secret.yml
+/deploy/chainguard/dashboard-backend-secret.yaml
+/deploy/chainguard/dashboard-db-secret.yml
+/deploy/chainguard/dashboard-db-secret.yaml
+
+# Local PostgreSQL backup exports
+*.dump
