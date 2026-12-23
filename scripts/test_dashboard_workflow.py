@@ -121,8 +121,14 @@ verified_step = next((step for step in candidate_steps if step.get("id") == "ver
 require(verified_step is not None, "candidate must have a post-verification output step")
 require(verified_step.get("if", "").startswith("success()"), "candidate outputs must only be assigned after verification success")
 require(verification is not None and candidate_steps.index(verified_step) > candidate_steps.index(verification), "candidate output assignment must follow both Chaincheck checks")
+verified_run = verified_step.get("run", "")
+output_blocks = re.findall(r"\{\s*(.*?)\s*\}\s*>>\s*\"\$GITHUB_OUTPUT\"", verified_run, re.S)
+require(len(output_blocks) == 1, "verified-candidate must write outputs to GITHUB_OUTPUT")
+github_output_block = output_blocks[0]
 for key, value in candidate["outputs"].items():
     require(value.startswith("${{ steps.verified-candidate.outputs."), f"job output {key} must be success-gated")
+    output_name = value.removeprefix("${{ steps.verified-candidate.outputs.").removesuffix(" }}")
+    require(f'echo "{output_name}=' in github_output_block, f"verified-candidate must write {output_name} to GITHUB_OUTPUT")
 require(any(step.get("name") == "Upload verified candidate digests" and step.get("if", "").startswith("success()") for step in candidate_steps), "candidate digest artifact must be success-gated")
 
 dispatch = workflow_text.split("  workflow_dispatch:", 1)[1].split("\nenv:", 1)[0]
