@@ -634,10 +634,12 @@ jobs:
             echo "frontend_release_tags=${FRONTEND_IMAGE}:main"
           } > "$RUNNER_TEMP/verified-candidate-digests.txt"
           {
+            echo "backend_image=${BACKEND_IMAGE}"
             echo "backend_index_digest=${BACKEND_INDEX}"
             echo "backend_amd64_digest=${BACKEND_AMD64}"
             echo "backend_arm64_digest=${BACKEND_ARM64}"
             echo "backend_release_tags=${BACKEND_IMAGE}:main"
+            echo "frontend_image=${FRONTEND_IMAGE}"
             echo "frontend_index_digest=${FRONTEND_INDEX}"
             echo "frontend_amd64_digest=${FRONTEND_AMD64}"
             echo "frontend_arm64_digest=${FRONTEND_ARM64}"
@@ -693,6 +695,10 @@ jobs:
             digest_var="${upper}_DIGEST"
             image="${!image_var}"
             digest="${!digest_var}"
+            if [ -z "$image" ] || [ -z "$digest" ]; then
+              echo "::error::Missing ${name} image or digest output from candidate job"
+              exit 1
+            fi
             tags_var="${upper}_TAGS"
             while IFS= read -r tag; do
               [ -n "$tag" ] || continue
