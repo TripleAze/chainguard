@@ -8,7 +8,7 @@ manifest=deploy/deployment.yml
 
 git fetch origin main
 # Do not propose a superseded build if relevant source changed while CI ran.
-git diff --quiet "$GITHUB_SHA" origin/main -- razz-bug-calenderapp/ .grype.yaml .github/workflows/ci.yml scripts/calendar_manifest.py scripts/propose_calendar_manifest.sh || {
+git diff --quiet "$GITHUB_SHA" origin/main -- razz-bug-calenderapp/ .grype.yaml .github/workflows/ci.yml scripts/calendar_manifest.py scripts/propose_calendar_manifest.sh scripts/calendar_platforms.sh .github/workflows/verify-calendar-deployment.yml chaincheck/ || {
   echo '::error::Calendar build source changed on main; refusing stale candidate.'
   exit 1
 }

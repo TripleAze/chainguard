@@ -10,6 +10,8 @@ on:
       - "scripts/calendar_manifest.py"
       - "scripts/propose_calendar_manifest.sh"
       - "scripts/test_calendar_gitops.py"
+      - "scripts/calendar_platforms.sh"
+      - "scripts/test_calendar_platforms.py"
   pull_request:
     branches: [main]
     paths:
@@ -19,19 +21,68 @@ on:
       - "scripts/calendar_manifest.py"
       - "scripts/propose_calendar_manifest.sh"
       - "scripts/test_calendar_gitops.py"
+      - "scripts/calendar_platforms.sh"
+      - "scripts/test_calendar_platforms.py"
 
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  PLATFORMS: linux/amd64,linux/arm64
 
-permissions:
-  contents: write
-  packages: write
-  id-token: write
-  attestations: write
-  security-events: write
+permissions: {}
 
 jobs:
+  # PR validation builds and starts each platform without publishing images.
+  validate-platforms:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build local calendar image
+        uses: docker/build-push-action@v6
+        with:
+          context: razz-bug-calenderapp
+          file: razz-bug-calenderapp/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          push: false
+          tags: calendar-pr:${{ matrix.arch }}
+          cache-from: type=gha,scope=calendar-${{ matrix.arch }}
+      - name: Smoke test local calendar image
+        env:
+          ARCH: ${{ matrix.arch }}
+          IMAGE: calendar-pr:${{ matrix.arch }}
+        run: bash scripts/calendar_platforms.sh smoke
+      - uses: anchore/sbom-action/download-syft@v0
+      - name: Install Grype
+        run: curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+      - name: Scan local platform image
+        env:
+          ARCH: ${{ matrix.arch }}
+          IMAGE: calendar-pr:${{ matrix.arch }}
+        run: |
+          syft "docker:${IMAGE}" --output spdx-json=sbom.spdx.json
+          grype db update
+          grype sbom:sbom.spdx.json --config .grype.yaml --output json --file grype-results.json --fail-on critical
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: calendar-pr-evidence-${{ matrix.arch }}
+          path: |
+            sbom.spdx.json
+            grype-results.json
+          if-no-files-found: warn
+
   # ─────────────────────────────────────────────
   # JOB 1: Build & Push
   # Builds the Docker image and pushes to GHCR.
@@ -39,10 +90,16 @@ jobs:
   # not the tag, because tags are mutable.
   # ─────────────────────────────────────────────
   build:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     outputs:
       digest: ${{ steps.push.outputs.digest }}
       image-ref: ${{ steps.prep.outputs.lowercase_repo }}
+      amd64: ${{ steps.children.outputs.amd64 }}
+      arm64: ${{ steps.children.outputs.arm64 }}
     steps:
       - name: Prepare lowercase image ref
         id: prep
@@ -52,6 +109,9 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -69,22 +129,39 @@ jobs:
         with:
           images: ${{ steps.prep.outputs.lowercase_repo }}
           tags: |
-            type=sha,prefix=sha-
-            type=ref,event=branch
-            type=semver,pattern={{version}}
+            type=raw,value=candidate-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Build and push image
         id: push
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v6
         with:
           context: razz-bug-calenderapp
           file: razz-bug-calenderapp/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          platforms: linux/amd64
+          labels: |
+            ${{ steps.meta.outputs.labels }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            io.chainguard.calendar.run=${{ github.run_id }}-${{ github.run_attempt }}
+          cache-from: type=gha,scope=calendar
+          cache-to: type=gha,mode=max,scope=calendar
+          platforms: ${{ env.PLATFORMS }}
+          sbom: true
+          provenance: mode=max
+
+      - name: Resolve both child digests and smoke-test the immutable images
+        id: children
+        env:
+          IMAGE: ${{ steps.prep.outputs.lowercase_repo }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: bash scripts/calendar_platforms.sh resolve-and-smoke
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: calendar-platform-index
+          path: calendar-index.json
+          if-no-files-found: warn
 
   # ─────────────────────────────────────────────
   # JOB 2: Generate SBOM
@@ -95,21 +172,30 @@ jobs:
   generate-sbom:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
     steps:
-      - name: Install Syft
-        uses: anchore/sbom-action/download-syft@v0
-
-      - name: Generate SBOM
+      - uses: anchore/sbom-action/download-syft@v0
+      - name: Generate SBOM from exact child digest
+        env:
+          IMAGE: ${{ needs.build.outputs.image-ref }}
+          DIGEST: ${{ needs.build.outputs[matrix.arch] }}
+          ARCH: ${{ matrix.arch }}
         run: |
-          syft ${{ needs.build.outputs.image-ref }}@${{ needs.build.outputs.digest }} \
-            --output spdx-json=sbom.spdx.json \
-            --output table
-
-      - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v4
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          syft "$IMAGE@$DIGEST" --output spdx-json=sbom.spdx.json
+          jq -e 'type == "object" and (.spdxVersion | type == "string") and (.packages | type == "array")' sbom.spdx.json >/dev/null
+          jq --arg platform "linux/$ARCH" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '.annotations = ((.annotations // []) + [{annotationType:"OTHER", annotator:"Tool: Chaincheck", annotationDate:$date, comment:("chaincheck.platform=" + $platform)}])' sbom.spdx.json > platform-sbom.spdx.json
+      - uses: actions/upload-artifact@v4
         with:
-          name: sbom
-          path: sbom.spdx.json
+          name: sbom-${{ matrix.arch }}
+          path: platform-sbom.spdx.json
           retention-days: 90
 
   # ─────────────────────────────────────────────
@@ -123,66 +209,64 @@ jobs:
   scan-sbom:
     needs: generate-sbom
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Download SBOM
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: sbom
-
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: sbom-${{ matrix.arch }}
       - name: Install Grype
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh \
-            | sh -s -- -b /usr/local/bin
-
+        run: curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
       - name: Update Grype vulnerability database
         run: |
           grype db update
           grype db status
-
+      - name: Scan and retain exact report used for policy evaluation
+        id: scan
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          grype version -o json > grype-version.json
+          grype db status -o json > grype-db.json
+          date -u +%Y-%m-%dT%H:%M:%SZ > scan-start.txt
+          status=0
+          grype sbom:platform-sbom.spdx.json --config .grype.yaml --output json --file grype-results.json --fail-on critical || status=$?
+          date -u +%Y-%m-%dT%H:%M:%SZ > scan-finish.txt
+          jq -e 'type == "object" and (.matches | type == "array") and all(.matches[]; (.vulnerability.severity | type == "string"))' grype-results.json >/dev/null
+          jq -r --arg platform "linux/$ARCH" '"Platform: \($platform) | Critical: \([.matches[] | select((.vulnerability.severity|ascii_upcase)=="CRITICAL")]|length) | High: \([.matches[] | select((.vulnerability.severity|ascii_upcase)=="HIGH")]|length) | Medium: \([.matches[] | select((.vulnerability.severity|ascii_upcase)=="MEDIUM")]|length)"' grype-results.json >> "$GITHUB_STEP_SUMMARY"
+          test "$status" -eq 0
+          jq -e 'all(.matches[]; (.vulnerability.severity | ascii_upcase) != "CRITICAL")' grype-results.json >/dev/null
       - name: Generate SARIF report
-        run: |
-          grype sbom:sbom.spdx.json \
-            --config .grype.yaml \
-            --output sarif \
-            --file results.sarif
+        if: always()
+        run: grype sbom:platform-sbom.spdx.json --config .grype.yaml --output sarif --file results.sarif
         continue-on-error: true
-
-      - name: Verify SARIF is valid
-        if: always()
-        run: |
-          if [ ! -s results.sarif ]; then
-            echo "SARIF empty — writing minimal valid fallback"
-            cat > results.sarif << 'EOF'
-          {
-            "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
-            "version": "2.1.0",
-            "runs": [{
-              "tool": { "driver": { "name": "Grype", "rules": [] } },
-              "results": []
-            }]
-          }
-          EOF
-          else
-            echo "SARIF present ($(wc -c < results.sarif) bytes)"
-            python3 -m json.tool results.sarif > /dev/null && echo "Valid JSON"
-          fi
-
       - name: Upload SARIF to GitHub Security tab
-        if: always()
+        if: always() && hashFiles('results.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: results.sarif
-          category: chainguard-grype
-
-      - name: Enforce CVE gate
-        run: |
-          grype sbom:sbom.spdx.json \
-            --config .grype.yaml \
-            --output table \
-            --fail-on critical
+          category: chainguard-grype-${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scan-${{ matrix.arch }}
+          path: |
+            grype-results.json
+            grype-version.json
+            grype-db.json
+            scan-start.txt
+            scan-finish.txt
+          if-no-files-found: warn
+          retention-days: 90
 
   # ─────────────────────────────────────────────
   # JOB 4: Sign, Attest & Push Provenance
@@ -196,121 +280,34 @@ jobs:
   sign-and-attest:
     needs: [build, scan-sbom]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install Cosign
-        uses: sigstore/cosign-installer@v3
-
-      - name: Install Grype
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh \
-            | sh -s -- -b /usr/local/bin
-
-      - name: Update Grype vulnerability database
-        run: |
-          grype db update
-          grype db status
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@v3
+      - uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Download SBOM
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: sbom
-
-      - name: Sign image digest
-        run: |
-          cosign sign --yes \
-            ${{ needs.build.outputs.image-ref }}@${{ needs.build.outputs.digest }}
-
-      - name: Attach SBOM as signed attestation
-        run: |
-          cosign attest --yes \
-            --predicate sbom.spdx.json \
-            --type spdxjson \
-            ${{ needs.build.outputs.image-ref }}@${{ needs.build.outputs.digest }}
-
-      - name: Generate and attach signed vuln attestation
+          pattern: sbom-*
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: scan-*
+      - name: Sign index and attach platform-specific evidence to child digests
         env:
-          COSIGN_EXPERIMENTAL: "1"
-        run: |
-          # Collect grype + DB metadata for the predicate
-          GRYPE_VERSION=$(grype version -o json | jq -r '.version')
-          DB_UPDATE=$(grype db status -o json | jq -r '.built // "unknown"')
-          DB_VERSION=$(grype db status -o json | jq -r '.schemaVersion // "unknown"')
-          SCAN_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-
-          echo "Grype version: $GRYPE_VERSION"
-          echo "DB built: $DB_UPDATE"
-
-          # Run Grype with JSON output
-          grype sbom:sbom.spdx.json \
-            --config .grype.yaml \
-            --output json \
-            --file grype-results.json
-
-          # Transform into cosign vuln predicate schema
-          jq \
-            --arg uri "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            --arg event_id "${{ github.run_id }}" \
-            --arg builder "${{ github.workflow }}" \
-            --arg grype_version "$GRYPE_VERSION" \
-            --arg db_update "$DB_UPDATE" \
-            --arg db_version "$DB_VERSION" \
-            --arg scan_time "$SCAN_TIME" \
-            '{
-              invocation: {
-                uri: $uri,
-                event_id: $event_id,
-                "builder.id": $builder
-              },
-              scanner: {
-                uri: "https://github.com/anchore/grype",
-                version: $grype_version,
-                db: {
-                  lastUpdate: $db_update,
-                  version: $db_version
-                },
-                result: [
-                  .matches[] | {
-                    vulnerability: {
-                      id: .vulnerability.id,
-                      severity: .vulnerability.severity,
-                      references: (.vulnerability.urls // []),
-                      dataSource: (.vulnerability.dataSource // "")
-                    },
-                    artifact: {
-                      name: .artifact.name,
-                      version: .artifact.version,
-                      type: .artifact.type,
-                      location: ((.artifact.locations // [{}])[0].path // "")
-                    }
-                  }
-                ]
-              },
-              metadata: {
-                scanStartedOn: $scan_time,
-                scanFinishedOn: $scan_time
-              }
-            }' grype-results.json > vuln-predicate.json
-
-          echo "Scanner info:"
-          cat vuln-predicate.json | jq '.scanner | {uri, version, db}'
-          echo "Total findings in attestation:"
-          cat vuln-predicate.json | jq '.scanner.result | length'
-
-          cosign attest --yes \
-            --predicate vuln-predicate.json \
-            --type vuln \
-            ${{ needs.build.outputs.image-ref }}@${{ needs.build.outputs.digest }}
-
+          IMAGE: ${{ needs.build.outputs.image-ref }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          AMD64: ${{ needs.build.outputs.amd64 }}
+          ARM64: ${{ needs.build.outputs.arm64 }}
+        run: bash scripts/calendar_platforms.sh attest
       - name: Push provenance attestation to OCI registry
         uses: actions/attest-build-provenance@v1
         with:
@@ -343,8 +340,38 @@ jobs:
   # JOB 6: Propose the exact verified digest on a separate GitOps branch.
   # A human-reviewed merge to main, not this job, advances desired state.
   # ─────────────────────────────────────────────
+  verify-candidate:
+    needs: [build, sign-and-attest, provenance]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: chaincheck/go.mod
+          cache-dependency-path: chaincheck/go.sum
+      - name: Build current Chaincheck
+        run: go -C chaincheck build -o "$RUNNER_TEMP/chaincheck" ./cmd/chaincheck
+      - name: Verify exact index and both platform evidence sets
+        env:
+          IMAGE: ${{ needs.build.outputs.image-ref }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          CHAINCHECK_BIN: ${{ runner.temp }}/chaincheck
+          SIGNER: https://github.com/${{ github.repository }}/.github/workflows/ci.yml@refs/heads/main
+        run: bash scripts/calendar_platforms.sh verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: calendar-candidate-chaincheck-report
+          path: chaincheck-report.json
+          if-no-files-found: warn
+
   update-manifest:
-    needs: [build, sign-and-attest, provenance, validate-gitops-flow]
+    needs: [build, verify-candidate, validate-gitops-flow]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
@@ -371,4 +398,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Dry-run calendar manifest PR flow
-        run: python3 scripts/test_calendar_gitops.py
+        run: |
+          python3 scripts/test_calendar_gitops.py
+          python3 scripts/test_calendar_platforms.py

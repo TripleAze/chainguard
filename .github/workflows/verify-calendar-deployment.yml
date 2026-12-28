@@ -3,8 +3,6 @@ name: Verify Calendar GitOps Manifest
 on:
   pull_request:
     branches: [main]
-    paths:
-      - "deploy/deployment.yml"
   push:
     branches: [main]
     paths:
@@ -22,8 +20,28 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Determine whether the deployment manifest changed
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = push ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$BASE" HEAD -- deploy/deployment.yml; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "Calendar manifest unchanged; image verification is not needed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            status=$?
+            [ "$status" -eq 1 ] || exit "$status"
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Read immutable image reference from manifest
+        if: steps.changes.outputs.needed == 'true'
         id: image
         shell: bash
         run: |
@@ -33,30 +51,31 @@ jobs:
           echo "image=$IMAGE_REF" >> "$GITHUB_OUTPUT"
           echo "digest=${image##*@}" >> "$GITHUB_OUTPUT"
 
-      - name: Install Chaincheck
-        run: |
-          bash chaincheck/install.sh -b "$RUNNER_TEMP/bin"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-go@v5
+        if: steps.changes.outputs.needed == 'true'
+        with:
+          go-version-file: chaincheck/go.mod
+          cache-dependency-path: chaincheck/go.sum
+      - name: Build current Chaincheck
+        if: steps.changes.outputs.needed == 'true'
+        run: go -C chaincheck build -o "$RUNNER_TEMP/chaincheck" ./cmd/chaincheck
 
-      - name: Verify manifest image trust posture
+      - name: Verify manifest image trust posture and both platforms
+        if: steps.changes.outputs.needed == 'true'
         env:
-          IMAGE: ${{ steps.image.outputs.reference }}
+          IMAGE: ${{ steps.image.outputs.image }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+          CHAINCHECK_BIN: ${{ runner.temp }}/chaincheck
           SIGNER: https://github.com/${{ github.repository }}/.github/workflows/ci.yml@refs/heads/main
-        shell: bash
-        run: |
-          set -o pipefail
-          chaincheck inspect "$IMAGE" \
-            --cert-identity "$SIGNER" \
-            --cert-oidc-issuer "https://token.actions.githubusercontent.com" \
-            --output json | tee chaincheck-report.json
-          jq -e '.passed == true' chaincheck-report.json >/dev/null
+        run: bash scripts/calendar_platforms.sh verify
 
       - name: Upload chaincheck report as artifact
-        if: always()
+        if: always() && steps.changes.outputs.needed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: chaincheck-report
           path: chaincheck-report.json
+          if-no-files-found: warn
           retention-days: 90
 
       # A reviewed merge triggers this workflow without rebuilding the image.
