@@ -43,13 +43,13 @@ jobs:
       matrix:
         arch: [amd64, arm64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build local calendar image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: razz-bug-calenderapp
           file: razz-bug-calenderapp/Dockerfile
@@ -63,9 +63,21 @@ jobs:
           ARCH: ${{ matrix.arch }}
           IMAGE: calendar-pr:${{ matrix.arch }}
         run: bash scripts/calendar_platforms.sh smoke
-      - uses: anchore/sbom-action/download-syft@v0
+      - uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0
       - name: Install Grype
-        run: curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          archive="$work/grype.tar.gz"
+          curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --silent --show-error --location \
+            https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_amd64.tar.gz \
+            --output "$archive"
+          # SHA256 matches the upstream v0.124.0 release's checksums and asset digest.
+          printf '%s  %s\n' 'eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe' "$archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$work" grype
+          install -m 0755 "$work/grype" "$RUNNER_TEMP/grype"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Scan local platform image
         env:
           ARCH: ${{ matrix.arch }}
@@ -74,7 +86,7 @@ jobs:
           syft "docker:${IMAGE}" --output spdx-json=sbom.spdx.json
           grype db update
           grype sbom:sbom.spdx.json --config .grype.yaml --output json --file grype-results.json --fail-on critical
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: calendar-pr-evidence-${{ matrix.arch }}
@@ -108,16 +120,16 @@ jobs:
           echo "lowercase_repo=${IMAGE_REF,,}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -125,7 +137,7 @@ jobs:
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: ${{ steps.prep.outputs.lowercase_repo }}
           tags: |
@@ -133,7 +145,7 @@ jobs:
 
       - name: Build and push image
         id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: razz-bug-calenderapp
           file: razz-bug-calenderapp/Dockerfile
@@ -156,7 +168,7 @@ jobs:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: bash scripts/calendar_platforms.sh resolve-and-smoke
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: calendar-platform-index
@@ -180,7 +192,7 @@ jobs:
       matrix:
         arch: [amd64, arm64]
     steps:
-      - uses: anchore/sbom-action/download-syft@v0
+      - uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610 # v0
       - name: Generate SBOM from exact child digest
         env:
           IMAGE: ${{ needs.build.outputs.image-ref }}
@@ -192,7 +204,7 @@ jobs:
           syft "$IMAGE@$DIGEST" --output spdx-json=sbom.spdx.json
           jq -e 'type == "object" and (.spdxVersion | type == "string") and (.packages | type == "array")' sbom.spdx.json >/dev/null
           jq --arg platform "linux/$ARCH" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '.annotations = ((.annotations // []) + [{annotationType:"OTHER", annotator:"Tool: Chaincheck", annotationDate:$date, comment:("chaincheck.platform=" + $platform)}])' sbom.spdx.json > platform-sbom.spdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sbom-${{ matrix.arch }}
           path: platform-sbom.spdx.json
@@ -217,14 +229,26 @@ jobs:
       matrix:
         arch: [amd64, arm64]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: sbom-${{ matrix.arch }}
       - name: Install Grype
-        run: curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          archive="$work/grype.tar.gz"
+          curl --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --silent --show-error --location \
+            https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_amd64.tar.gz \
+            --output "$archive"
+          # SHA256 matches the upstream v0.124.0 release's checksums and asset digest.
+          printf '%s  %s\n' 'eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe' "$archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$work" grype
+          install -m 0755 "$work/grype" "$RUNNER_TEMP/grype"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Update Grype vulnerability database
         run: |
           grype db update
@@ -251,11 +275,11 @@ jobs:
         continue-on-error: true
       - name: Upload SARIF to GitHub Security tab
         if: always() && hashFiles('results.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: results.sarif
           category: chainguard-grype-${{ matrix.arch }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: scan-${{ matrix.arch }}
@@ -286,19 +310,19 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: sigstore/cosign-installer@v3
-      - uses: docker/login-action@v3
+      - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: sbom-*
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: scan-*
       - name: Sign index and attach platform-specific evidence to child digests
@@ -309,7 +333,7 @@ jobs:
           ARM64: ${{ needs.build.outputs.arm64 }}
         run: bash scripts/calendar_platforms.sh attest
       - name: Push provenance attestation to OCI registry
-        uses: actions/attest-build-provenance@v1
+        uses: actions/attest-build-provenance@ef244123eb79f2f7a7e75d99086184180e6d0018 # v1
         with:
           subject-name: ${{ needs.build.outputs.image-ref }}
           subject-digest: ${{ needs.build.outputs.digest }}
@@ -347,10 +371,10 @@ jobs:
       contents: read
       packages: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: chaincheck/go.mod
           cache-dependency-path: chaincheck/go.sum
@@ -363,7 +387,7 @@ jobs:
           CHAINCHECK_BIN: ${{ runner.temp }}/chaincheck
           SIGNER: https://github.com/${{ github.repository }}/.github/workflows/ci.yml@refs/heads/main
         run: bash scripts/calendar_platforms.sh verify
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: calendar-candidate-chaincheck-report
@@ -379,7 +403,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Propose verified manifest pull request
@@ -394,7 +418,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Dry-run calendar manifest PR flow

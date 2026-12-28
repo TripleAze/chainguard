@@ -2,8 +2,8 @@
 # Exact-digest promotion helpers. No cluster or repository write operations.
 set -euo pipefail
 
-valid_digest() { [[ "$1" =~ ^sha256:[a-f0-9]{64}$ ]]; }
-valid_arch() { [[ "$1" == amd64 || "$1" == arm64 ]]; }
+valid_digest() { local digest="$1"; [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; }
+valid_arch() { local arch="$1"; [[ "$arch" == amd64 || "$arch" == arm64 ]]; }
 
 child_digests() {
   # Ignore BuildKit's unknown/unknown attestations; reject missing, duplicate,

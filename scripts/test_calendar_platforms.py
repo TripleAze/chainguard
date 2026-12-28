@@ -3,6 +3,7 @@
 import copy
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -114,6 +115,13 @@ class PlatformTests(unittest.TestCase):
         self.assertIn('git diff --quiet "$BASE" HEAD -- deploy/deployment.yml', checks)
         self.assertIn('scripts/calendar_platforms.sh verify', checks)
         self.assertNotIn('chaincheck/install.sh', checks)
+        self.assertNotIn('grype/main/install.sh', ci)
+        self.assertEqual(ci.count('sha256sum --check --strict'), 2)
+        self.assertEqual(ci.count("--proto-redir '=https'"), 2)
+        for ref in re.findall(r'uses: ([^\s]+)', ci + checks):
+            if ref.startswith('slsa-framework/'):  # upstream generator requires a release tag
+                continue
+            self.assertRegex(ref, r'@[a-f0-9]{40}$')
 
 if __name__ == '__main__':
     unittest.main()
