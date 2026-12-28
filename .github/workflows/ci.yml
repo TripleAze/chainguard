@@ -7,12 +7,18 @@ on:
       - "razz-bug-calenderapp/**"
       - ".github/workflows/ci.yml"
       - ".grype.yaml"
+      - "scripts/calendar_manifest.py"
+      - "scripts/propose_calendar_manifest.sh"
+      - "scripts/test_calendar_gitops.py"
   pull_request:
     branches: [main]
     paths:
       - "razz-bug-calenderapp/**"
       - ".github/workflows/ci.yml"
       - ".grype.yaml"
+      - "scripts/calendar_manifest.py"
+      - "scripts/propose_calendar_manifest.sh"
+      - "scripts/test_calendar_gitops.py"
 
 env:
   REGISTRY: ghcr.io
@@ -334,137 +340,35 @@ jobs:
       registry-password: ${{ secrets.GITHUB_TOKEN }}
 
   # ─────────────────────────────────────────────
-  # JOB 6: Update Deployment Manifest
-  # Updates the image digest in the Kubernetes
-  # deployment manifest so ArgoCD detects the
-  # change and reconciles the cluster.
-  # Only runs on push to main (not PRs).
+  # JOB 6: Propose the exact verified digest on a separate GitOps branch.
+  # A human-reviewed merge to main, not this job, advances desired state.
   # ─────────────────────────────────────────────
   update-manifest:
-    needs: [build, sign-and-attest, provenance]
+    needs: [build, sign-and-attest, provenance, validate-gitops-flow]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Update image digest in deployment manifest
-        run: |
-          DIGEST="${{ needs.build.outputs.digest }}"
-          IMAGE_REF="${{ needs.build.outputs.image-ref }}"
-
-          sed -i "s|image: ${IMAGE_REF}@sha256:.*|image: ${IMAGE_REF}@${DIGEST}|g" \
-            deploy/deployment.yml
-
-          echo "Updated image reference:"
-          grep "image:" deploy/deployment.yml
-
-      - name: Commit and push manifest update
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add deploy/deployment.yml
-          git diff --staged --quiet || git commit -m "chore: update image to ${{ needs.build.outputs.digest }}"
-          
-          # Fetch latest remote changes and rebase, automatically resolve conflicts with our changes
-          git fetch origin main
-          git rebase -X theirs origin/main || {
-            echo "Rebase failed — aborting"
-            git rebase --abort
-            exit 1
-          }
-          
-          git push
-
-  # ─────────────────────────────────────────────
-  # JOB 7: Post-Deploy Verification
-  # Runs chaincheck against the deployed digest
-  # to confirm the full trust chain is intact.
-  # Fails the pipeline if any check fails.
-  # Only runs on push to main.
-  # ─────────────────────────────────────────────
-  verify-deployment:
-    needs: [build, update-manifest]
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
-    steps:
-      - name: Install chaincheck
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/TripleAze/chainguard/main/chaincheck/install.sh \
-            | sh -s -- -b /usr/local/bin
-          chaincheck --version
-
-      - name: Verify deployed image trust posture
-        run: |
-          DIGEST="${{ needs.build.outputs.digest }}"
-          IMAGE_REF="${{ needs.build.outputs.image-ref }}"
-
-          echo "Running chaincheck against: ${IMAGE_REF}@${DIGEST}"
-
-          chaincheck inspect "${IMAGE_REF}@${DIGEST}" \
-            --cert-identity "https://github.com/${{ github.repository }}/.github/workflows/ci.yml@refs/heads/main" \
-            --cert-oidc-issuer "https://token.actions.githubusercontent.com" \
-            --output json | tee chaincheck-report.json
-
-          # Explicit exit code check
-          PASSED=$(cat chaincheck-report.json | jq -r '.passed')
-          if [ "$PASSED" != "true" ]; then
-            echo "chaincheck FAILED — image did not pass trust verification"
-            exit 1
-          fi
-
-          echo "chaincheck PASSED — image trust chain verified"
-
-      - name: Upload chaincheck report as artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: chaincheck-report
-          path: chaincheck-report.json
-          retention-days: 90
-
-      - name: Ingest report into dashboard
-        if: always()
+          fetch-depth: 0
+      - name: Propose verified manifest pull request
         env:
-          DASHBOARD_API_URL: ${{ secrets.DASHBOARD_API_URL }}
-          DASHBOARD_INGEST_KEY: ${{ secrets.DASHBOARD_INGEST_KEY }}
-        run: |
-          if [ -z "$DASHBOARD_API_URL" ] || [ -z "$DASHBOARD_INGEST_KEY" ]; then
-            echo "Dashboard credentials not set — skipping ingest"
-            exit 0
-          fi
+          IMAGE_REF: ${{ needs.build.outputs.image-ref }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/propose_calendar_manifest.sh
 
-          DIGEST="${{ needs.build.outputs.digest }}"
-          IMAGE_REF="${{ needs.build.outputs.image-ref }}"
-
-          # Create the ingest payload
-          jq -n \
-            --arg image "$IMAGE_REF" \
-            --arg digest "$DIGEST" \
-            --arg git_commit "$GITHUB_SHA" \
-            --arg git_ref "$GITHUB_REF" \
-            --arg workflow_run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            --arg built_at "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
-            --slurpfile report chaincheck-report.json \
-            '{
-              image: $image,
-              digest: $digest,
-              report: $report[0],
-              git_commit: $git_commit,
-              git_ref: $git_ref,
-              workflow_run: $workflow_run,
-              built_at: $built_at
-            }' > ingest-payload.json
-
-          # Send to dashboard
-          curl -X POST "${DASHBOARD_API_URL}/api/ingest" \
-            -H "Content-Type: application/json" \
-            -H "Authorization: Bearer ${DASHBOARD_INGEST_KEY}" \
-            -d @ingest-payload.json \
-            -w "\nHTTP Status: %{http_code}\n" \
-            -f || {
-              echo "Ingest failed, but continuing..."
-            }
+  validate-gitops-flow:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Dry-run calendar manifest PR flow
+        run: python3 scripts/test_calendar_gitops.py
