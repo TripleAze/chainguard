@@ -29,7 +29,7 @@ spec:
           # CI job 6 (update-manifest) pins this to an exact digest after every build.
           # ArgoCD syncs when this value changes.
           # The digest matches exactly what was signed, scanned, and attested in CI.
-          image: ghcr.io/tripleaze/chainguard@sha256:53bbc1e6c5d859821183cc540b2fa74523ad0497f64dee902b11d43d640cff8a
+          image: ghcr.io/tripleaze/chainguard@sha256:259eadb3f32d33724c4a923a645d8d172dff36d79b0d9ba5c02e3d6ee2adff7f
           ports:
             - containerPort: 8080
           resources:
