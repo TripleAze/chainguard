@@ -7,13 +7,17 @@ from pathlib import Path
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("manifest", type=Path)
     parser.add_argument("image")
     parser.add_argument("--digest")
     args = parser.parse_args()
     if not re.fullmatch(r"ghcr\.io/[a-z0-9_.-]+/[a-z0-9_.-]+", args.image):
         parser.error("expected lowercase GHCR repository")
-    text = args.manifest.read_text()
+    # The caller cannot select arbitrary files. Only the repository calendar
+    # deployment manifest may be read or changed.
+    manifest = Path(__file__).resolve().parents[1] / "deploy" / "deployment.yml"
+    if manifest.parent.is_symlink() or manifest.is_symlink():
+        parser.error("refusing a symlinked deployment manifest")
+    text = manifest.read_text()
     pattern = re.compile(
         rf"^(\s*image: +){re.escape(args.image)}@(sha256:[a-f0-9]{{64}})([ \t]*)$",
         re.MULTILINE,
@@ -30,7 +34,7 @@ def main():
         lambda m: f"{m.group(1)}{args.image}@{args.digest}{m.group(3)}", text
     )
     if updated != text:
-        args.manifest.write_text(updated)
+        manifest.write_text(updated)
     print(f"{args.image}@{args.digest}")
 
 

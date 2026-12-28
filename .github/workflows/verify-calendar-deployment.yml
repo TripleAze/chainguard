@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           IMAGE_REF="ghcr.io/${GITHUB_REPOSITORY,,}"
-          image=$(python3 scripts/calendar_manifest.py deploy/deployment.yml "$IMAGE_REF")
+          image=$(python3 scripts/calendar_manifest.py "$IMAGE_REF")
           echo "reference=$image" >> "$GITHUB_OUTPUT"
           echo "image=$IMAGE_REF" >> "$GITHUB_OUTPUT"
           echo "digest=${image##*@}" >> "$GITHUB_OUTPUT"

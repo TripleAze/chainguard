@@ -13,7 +13,7 @@ git diff --quiet "$GITHUB_SHA" origin/main -- razz-bug-calenderapp/ .grype.yaml 
   exit 1
 }
 git switch --create "$branch" origin/main
-python3 scripts/calendar_manifest.py "$manifest" "$IMAGE_REF" --digest "$DIGEST"
+python3 scripts/calendar_manifest.py "$IMAGE_REF" --digest "$DIGEST"
 if git diff --quiet -- "$manifest"; then
   echo "Manifest already pins this digest; no PR needed."
   exit 0

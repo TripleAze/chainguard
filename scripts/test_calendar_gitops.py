@@ -113,13 +113,36 @@ class GitOpsDryRun(unittest.TestCase):
         original = path.read_text()
         for text in [original.replace(BASE_DIGEST, "latest"), original + original]:
             path.write_text(text)
-            result = subprocess.run(["python3", "scripts/calendar_manifest.py", MANIFEST, IMAGE],
+            result = subprocess.run(["python3", "scripts/calendar_manifest.py", IMAGE],
                                     cwd=self.work, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
         path.write_text(original)
-        result = subprocess.run(["python3", "scripts/calendar_manifest.py", MANIFEST, IMAGE],
+        result = subprocess.run(["python3", "scripts/calendar_manifest.py", IMAGE],
                                 cwd=self.work, capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout.strip(), f"{IMAGE}@{BASE_DIGEST}")
+
+    def test_arbitrary_path_argument_rejected(self):
+        outside = self.root / "outside.yml"
+        outside.write_text(f"image: {IMAGE}@{BASE_DIGEST}\n")
+        result = subprocess.run(
+            ["python3", "scripts/calendar_manifest.py", str(outside), IMAGE,
+             "--digest", NEW_DIGEST], cwd=self.work, capture_output=True
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(BASE_DIGEST, outside.read_text())
+
+    def test_symlinked_manifest_rejected(self):
+        target = self.root / "outside.yml"
+        target.write_text(f"image: {IMAGE}@{BASE_DIGEST}\n")
+        manifest = self.work / MANIFEST
+        manifest.unlink()
+        manifest.symlink_to(target)
+        result = subprocess.run(
+            ["python3", "scripts/calendar_manifest.py", IMAGE, "--digest", NEW_DIGEST],
+            cwd=self.work, capture_output=True
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(BASE_DIGEST, target.read_text())
 
 
 if __name__ == "__main__":
